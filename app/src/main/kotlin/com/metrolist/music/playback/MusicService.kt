@@ -2408,6 +2408,7 @@ class MusicService :
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
             reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
         ) {
+            lastSeekWasBackward = false
             lastTransitionedMediaId?.let { previousId ->
                 scope.launch(Dispatchers.IO) { markCachedIfFullyDownloaded(previousId) }
             }
@@ -3502,16 +3503,28 @@ class MusicService :
     private fun isPlayableOffline(mediaId: String): Boolean =
         mediaId in downloadedIds.value || runCatching { isFullyInPlayerCache(mediaId) }.getOrDefault(false)
 
-    /** Jumps to the next song in play order that can play offline. Returns false if there is none. */
+    /**
+     * Set when the last seek to another song went backward in play order (Previous), cleared when a
+     * song ends on its own. Lets the offline skip keep going backward instead of bouncing forward.
+     */
+    private var lastSeekWasBackward = false
+
+    /**
+     * Jumps to a song in play order that can play offline: backward first if the user was going
+     * backward, otherwise (or if there is none behind) forward. Returns false if there is none.
+     */
     private fun skipToNextPlayableOffline(): Boolean {
         val timeline = player.currentTimeline
         if (timeline.isEmpty) return false
         val current = player.currentMediaItemIndex
         val repeatMode = if (player.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_ALL else player.repeatMode
-        val target = OfflineSkip.nextPlayableIndex(
+        val shuffle = player.shuffleModeEnabled
+        val target = OfflineSkip.playableIndex(
             current = current,
             itemCount = timeline.windowCount,
-            next = { timeline.getNextWindowIndex(it, repeatMode, player.shuffleModeEnabled) },
+            backward = lastSeekWasBackward,
+            next = { timeline.getNextWindowIndex(it, repeatMode, shuffle) },
+            previous = { timeline.getPreviousWindowIndex(it, repeatMode, shuffle) },
             isPlayable = { isPlayableOffline(player.getMediaItemAt(it).mediaId) },
         ) ?: return false
         Timber.tag(TAG).i("Offline: skipping from index $current to downloaded index $target")
@@ -4659,6 +4672,16 @@ class MusicService :
         reason: Int,
     ) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex) {
+                val timeline = player.currentTimeline
+                val oldIndex = oldPosition.mediaItemIndex
+                if (!timeline.isEmpty && oldIndex in 0 until timeline.windowCount) {
+                    val repeatMode =
+                        if (player.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_ALL else player.repeatMode
+                    lastSeekWasBackward = newPosition.mediaItemIndex ==
+                        timeline.getPreviousWindowIndex(oldIndex, repeatMode, player.shuffleModeEnabled)
+                }
+            }
             scheduleCrossfade()
         }
     }
