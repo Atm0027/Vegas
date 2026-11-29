@@ -35,4 +35,41 @@ class OfflineSkipTest {
         assertNull(OfflineSkip.nextPlayableIndex(1, 3, cycle) { false })
         assertNull(OfflineSkip.nextPlayableIndex(1, 3, cycle) { it == 1 })
     }
+
+    private val linearPrevious: (Int) -> Int = { if (it > 0) it - 1 else -1 }
+
+    @Test
+    fun `backward picks the previous downloaded`() {
+        assertEquals(
+            1,
+            OfflineSkip.playableIndex(3, 5, backward = true, next = linear, previous = linearPrevious) {
+                it in setOf(1, 4)
+            },
+        )
+    }
+
+    @Test
+    fun `backward with nothing behind falls forward`() {
+        assertEquals(
+            4,
+            OfflineSkip.playableIndex(3, 5, backward = true, next = linear, previous = linearPrevious) {
+                it == 4
+            },
+        )
+    }
+
+    @Test
+    fun `forward does not look behind`() {
+        assertEquals(
+            4,
+            OfflineSkip.playableIndex(3, 5, backward = false, next = linear, previous = linearPrevious) {
+                it in setOf(1, 4)
+            },
+        )
+        assertNull(
+            OfflineSkip.playableIndex(3, 5, backward = false, next = linear, previous = linearPrevious) {
+                it == 1
+            },
+        )
+    }
 }

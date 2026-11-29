@@ -31,4 +31,20 @@ object OfflineSkip {
         }
         return null
     }
+
+    /**
+     * Picks the song to jump to when the current one cannot play offline. If the user was moving
+     * backward ([backward], e.g. after pressing Previous), it looks first toward earlier songs with
+     * [previous]; if there is none (or the user was moving forward) it looks ahead with [next].
+     */
+    fun playableIndex(
+        current: Int,
+        itemCount: Int,
+        backward: Boolean,
+        next: (Int) -> Int,
+        previous: (Int) -> Int,
+        isPlayable: (Int) -> Boolean,
+    ): Int? =
+        (if (backward) nextPlayableIndex(current, itemCount, previous, isPlayable) else null)
+            ?: nextPlayableIndex(current, itemCount, next, isPlayable)
 }
