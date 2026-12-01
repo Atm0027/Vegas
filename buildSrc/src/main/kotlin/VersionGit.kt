@@ -29,9 +29,11 @@ fun ProviderFactory.versionVegas(baseFork: String): VersionVegas {
 
     val excluidos =
         buildList {
-            // En un clon con el historial reescrito el commit base ya no existe; excluirlo
-            // haría fallar `git rev-list` y la versión caería siempre a 1.
-            if (git("cat-file", "-e", "$baseFork^{commit}") != null) add("^$baseFork")
+            // Con el historial reescrito el commit base ya no es antepasado de HEAD: en GitHub
+            // ni existe (excluirlo haría fallar `git rev-list` y la versión caería a 1) y en
+            // clones antiguos sí existe pero descontaría otra rama. Solo se excluye si es
+            // antepasado, para que todas las máquinas calculen el mismo número.
+            if (git("merge-base", "--is-ancestor", baseFork, "HEAD") != null) add("^$baseFork")
             if (git("rev-parse", "--verify", "--quiet", "refs/remotes/upstream/main") != null) {
                 add("^refs/remotes/upstream/main")
             }
