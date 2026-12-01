@@ -29,7 +29,9 @@ fun ProviderFactory.versionVegas(baseFork: String): VersionVegas {
 
     val excluidos =
         buildList {
-            add("^$baseFork")
+            // En un clon con el historial reescrito el commit base ya no existe; excluirlo
+            // haría fallar `git rev-list` y la versión caería siempre a 1.
+            if (git("cat-file", "-e", "$baseFork^{commit}") != null) add("^$baseFork")
             if (git("rev-parse", "--verify", "--quiet", "refs/remotes/upstream/main") != null) {
                 add("^refs/remotes/upstream/main")
             }
