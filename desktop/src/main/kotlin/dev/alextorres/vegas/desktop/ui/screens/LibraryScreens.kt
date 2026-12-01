@@ -93,6 +93,7 @@ fun LibraryScreen() {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(Strings.PLAYLISTS, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { deps.navigator.open(Screen.Import) }) { Text(Strings.IMPORT_PLAYLISTS) }
                 IconButton(onClick = { grid = !grid }) {
                     Icon(if (grid) Icons.Rounded.ViewList else Icons.Rounded.GridView, if (grid) Strings.LIST else Strings.GRID)
                 }

@@ -105,7 +105,7 @@ Requisitos: JDK 21 y Android SDK (para la app de Android).
 ./gradlew :desktop:packageMsi   # instalador en desktop/build/compose/binaries/main/msi/
 
 # Tests
-./gradlew :synccore:test :desktop:test :app:testPersonalDebugUnitTest
+./gradlew :importcore:test :synccore:test :desktop:test :app:testPersonalDebugUnitTest
 ```
 
 Para publicar una versión (APK firmado y MSI en Releases), ver [docs/vegas/publicar.md](docs/vegas/publicar.md).

@@ -266,6 +266,7 @@ dependencies {
 
     implementation(project(":innertube"))
     implementation(project(":synccore"))
+    implementation(project(":importcore"))
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

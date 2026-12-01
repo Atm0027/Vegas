@@ -25,6 +25,8 @@ sealed interface Screen {
     data class OnlinePlaylist(val id: String) : Screen
 
     data class LocalPlaylist(val id: String) : Screen
+
+    data object Import : Screen
 }
 
 class Navigator {

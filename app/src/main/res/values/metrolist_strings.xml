@@ -908,4 +908,43 @@
     <string name="refresh_all_metadata_progress">Updating %1$d of %2$d… Tap to stop</string>
     <string name="refresh_all_metadata_done">Done: %1$d updated, %2$d not found</string>
     <string name="refresh_all_metadata_stopped">Stopped without connection: %1$d updated, %2$d left</string>
+
+    <!-- Vegas: importar listas -->
+    <string name="import_playlists">Import playlists</string>
+    <string name="import_playlists_summary">Bring your playlists and liked songs from Spotify or another app</string>
+    <string name="import_writing">Creating the playlists…</string>
+    <string name="import_intro">Bring your Spotify playlists and liked songs (or from another app) into Vegas. Vegas looks up every song in YouTube Music and shows you the doubtful ones before creating anything.</string>
+    <string name="import_how_spotify">How to get your data out of Spotify</string>
+    <string name="import_how_exportify">• Quick: open exportify.net, sign in with Spotify and export the playlists you want (or «Export All») and «Liked Songs». Choose the CSV files or the ZIP here.</string>
+    <string name="import_how_data">• Without third-party sites: spotify.com → Account → Privacy → «Download your data» (Account data). Spotify emails you a ZIP within a few days; choose it here as it is.</string>
+    <string name="import_how_other">Any CSV with title and artist columns also works (TuneMyMusic, Soundiiz, hand-made…).</string>
+    <string name="import_choose_files">Choose files…</string>
+    <string name="import_read_error">Could not read the files</string>
+    <string name="import_liked_prefix">Liked from</string>
+    <string name="import_summary">%1$s · %2$d collections · %3$d songs</string>
+    <string name="import_liked_as_playlist">Import liked songs as a playlist instead of marking them as liked</string>
+    <string name="import_merge_existing">You already have a playlist with this name: add to it</string>
+    <string name="import_search">Search in YouTube Music</string>
+    <string name="import_searching">Searching %1$d of %2$d…</string>
+    <string name="import_counts">Found %1$d · Doubtful %2$d · Not found %3$d</string>
+    <string name="import_keep_open">Keep this screen open until it finishes. You can use the player in the meantime.</string>
+    <string name="import_stop">Stop and review what was found</string>
+    <string name="import_tab_doubtful">Doubtful</string>
+    <string name="import_tab_missing">Not found</string>
+    <string name="import_tab_found">Found</string>
+    <string name="import_will_import">%1$d of %2$d songs will be imported</string>
+    <string name="import_do_import">Import</string>
+    <string name="import_accept_all">Accept all doubtful</string>
+    <string name="import_continue">Keep searching (%d)</string>
+    <string name="import_search_manual">Search…</string>
+    <string name="import_skipped">Skipped</string>
+    <string name="import_skip">Skip</string>
+    <string name="import_video">video</string>
+    <string name="import_no_results">No results</string>
+    <string name="import_failed">The import could not finish: %s</string>
+    <string name="import_done">Done: %1$d playlists, %2$d songs, %3$d new liked songs.</string>
+    <string name="import_done_missing">%d songs were not imported:</string>
+    <string name="import_copy_missing">Copy the missing ones</string>
+    <string name="import_more">Import more</string>
+    <string name="import_go_library">Done</string>
 </resources>
