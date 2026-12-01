@@ -104,6 +104,11 @@ android {
 
     buildTypes {
         release {
+            // Solo se firma si existe la clave propia (en GitHub Actions sale de los secretos;
+            // ver docs/vegas/publicar.md). Sin ella el APK de release queda sin firmar.
+            if (file("keystore/release.keystore").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             isCrunchPngs = false
