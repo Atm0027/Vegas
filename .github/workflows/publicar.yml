@@ -58,7 +58,8 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             mkdir -p app/keystore
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/keystore/release.keystore
+            # Solo deja caracteres base64: desde PowerShell el secreto puede llegar con \r\n o BOM.
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > app/keystore/release.keystore
             echo "Clave de firma lista."
           elif [ "${{ github.ref_type }}" = "tag" ]; then
             echo "::error::Falta el secreto ANDROID_KEYSTORE_BASE64. Sin él el APK no se puede instalar. Ver docs/vegas/publicar.md."
@@ -69,10 +70,16 @@ jobs:
 
       - name: Compilar el APK (personal, release)
         env:
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:assemblePersonalRelease --stacktrace
+          SECRETO_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRETO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SECRETO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Igual que con la clave: quita \r\n, BOM o nulos que deja PowerShell al subir secretos.
+          limpio() { printf '%s' "$1" | LC_ALL=C tr -cd '[:print:]'; }
+          export STORE_PASSWORD="$(limpio "$SECRETO_STORE_PASSWORD")"
+          export KEY_ALIAS="$(limpio "$SECRETO_KEY_ALIAS")"
+          export KEY_PASSWORD="$(limpio "$SECRETO_KEY_PASSWORD")"
+          ./gradlew :app:assemblePersonalRelease --stacktrace
 
       - name: Dar un nombre fijo al APK
         run: |
