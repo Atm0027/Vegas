@@ -304,3 +304,12 @@ tasks.register<Exec>("publicarVersion") {
     description = "Crea la etiqueta git ${versionVegas.etiqueta} para la versión actual."
     commandLine("git", "tag", versionVegas.etiqueta)
 }
+
+// Para el workflow que etiqueta solo: imprime la etiqueta que le toca a HEAD y si
+// algún commit desde la última publicación mueve el nombre (feat, fix, perf, revert o rompedor).
+tasks.register("mostrarVersion") {
+    group = "vegas"
+    description = "Imprime la etiqueta de la versión actual."
+    val etiqueta = versionVegas.etiqueta
+    doLast { println(etiqueta) }
+}

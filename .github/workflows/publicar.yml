@@ -1,7 +1,8 @@
 # Compila el APK de Android y el instalador MSI de Windows y los adjunta a una
 # versión de GitHub (Release). Pasos completos en docs/vegas/publicar.md.
 #
-# - Al subir una etiqueta vX.Y.Z-N: compila, firma el APK y crea un BORRADOR de
+# - Al subir una etiqueta vX.Y.Z-N (la pone sola «Etiquetar versión» al llegar
+#   cambios a main, o a mano): compila, firma el APK y crea un BORRADOR de
 #   versión con los dos archivos. Se publica a mano desde GitHub tras revisarlo.
 # - Manualmente (Actions → «Publicar Vegas» → Run workflow) o en una PR que toque
 #   el empaquetado: solo compila y deja los archivos como artefactos del workflow.

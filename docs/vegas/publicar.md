@@ -34,7 +34,9 @@ Para firmar en local en vez de en GitHub: copia la clave a `app/keystore/release
 
 ## Publicar
 
-1. Con `main` actualizado, crea la etiqueta de la versión. La tarea calcula el nombre a partir de los commits (`feat:` sube la minor, `fix:` la patch):
+1. Fusiona los cambios en `main`. El workflow [`etiquetar.yml`](../../.github/workflows/etiquetar.yml) («Etiquetar versión») calcula la etiqueta `vX.Y.Z-N` a partir de los commits (`feat:` sube la minor, `fix:`/`perf:`/`revert:` la patch, `!` la major), la sube y lanza «Publicar Vegas» para ella. Si desde la última versión solo hay `docs:`, `chore:`, `ci:`… no crea versión. Ojo: con «Squash and merge» manda el título de la PR, así que debe empezar por `feat:` o `fix:`.
+
+   También se puede etiquetar a mano, como antes:
 
    ```bash
    ./gradlew publicarVersion   # crea la etiqueta vX.Y.Z-N

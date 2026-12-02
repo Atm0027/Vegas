@@ -1,0 +1,85 @@
+# Pone sola la etiqueta de versión (vX.Y.Z-N) cuando llegan cambios a main y lanza
+# «Publicar Vegas» para esa etiqueta, que compila el APK y el MSI y deja el borrador.
+#
+# Solo etiqueta si desde la última publicación hay algún commit que mueva el nombre
+# (feat, fix, perf, revert o rompedor); docs, chore, ci… no generan versión.
+# Una etiqueta subida con el token del workflow no dispara otros workflows, por eso
+# se lanza «Publicar Vegas» a mano (workflow_dispatch sí se permite).
+name: Etiquetar versión
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # En una PR que toque esto solo calcula la etiqueta, sin crearla.
+  pull_request:
+    paths:
+      - ".github/workflows/etiquetar.yml"
+      - "app/build.gradle.kts"
+      - "buildSrc/**"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: etiquetar-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  etiquetar:
+    name: Etiqueta automática
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Calcular la etiqueta
+        id: calc
+        run: |
+          etiqueta=$(./gradlew -q :app:mostrarVersion | tail -n 1 | tr -d '\r')
+          echo "Etiqueta calculada: $etiqueta"
+          if ! [[ "$etiqueta" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+            echo "::error::Etiqueta mal formada: «$etiqueta»"; exit 1
+          fi
+          crear=si
+          if git tag --points-at HEAD | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then
+            echo "::notice::Este commit ya tiene etiqueta de versión; no se hace nada."; crear=no
+          elif git rev-parse -q --verify "refs/tags/$etiqueta" > /dev/null; then
+            echo "::notice::La etiqueta $etiqueta ya existe; no se hace nada."; crear=no
+          else
+            previa=$(git describe --tags --abbrev=0 --match 'v*.*.*-*' HEAD 2>/dev/null || true)
+            nombre="${etiqueta#v}"; nombre="${nombre%-*}"
+            nombre_previo="${previa#v}"; nombre_previo="${nombre_previo%-*}"
+            if [ -n "$previa" ] && [ "$nombre" = "$nombre_previo" ]; then
+              echo "::notice::Desde $previa no hay feat ni fix: no toca versión nueva."; crear=no
+            fi
+          fi
+          echo "etiqueta=$etiqueta" >> "$GITHUB_OUTPUT"
+          echo "crear=$crear" >> "$GITHUB_OUTPUT"
+
+      - name: Crear y subir la etiqueta
+        if: steps.calc.outputs.crear == 'si' && github.event_name != 'pull_request'
+        env:
+          ETIQUETA: ${{ steps.calc.outputs.etiqueta }}
+        run: |
+          git tag "$ETIQUETA"
+          git push origin "refs/tags/$ETIQUETA"
+
+      - name: Lanzar «Publicar Vegas»
+        if: steps.calc.outputs.crear == 'si' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ steps.calc.outputs.etiqueta }}
+        run: |
+          gh workflow run publicar.yml --repo "$GITHUB_REPOSITORY" --ref "$ETIQUETA"
+          echo "::notice::Etiqueta $ETIQUETA creada; «Publicar Vegas» dejará el borrador en Releases."
