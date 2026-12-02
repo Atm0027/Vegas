@@ -49,15 +49,22 @@ object SpotifyWebParser {
         val tracks = mutableListOf<SourceTrack>()
         val playlists = LinkedHashMap<String, SpotifyPlaylistRef>()
         var total: Int? = null
-        fun walk(node: JsonElement, addedAt: Long?) {
+        // Liked songs come as {"track":{"_uri":"spotify:track:…","data":{"__typename":"Track","name":…}}}:
+        // the song's uri sits on the wrapper, not on the song itself, so it is passed down.
+        fun walk(node: JsonElement, addedAt: Long?, parentUri: String? = null) {
             when (node) {
                 is JsonObject -> {
                     val added = (node["addedAt"] as? JsonObject)?.str("isoString")?.let(::parseDate)
                         ?: (node["added_at"] as? JsonPrimitive)?.contentOrNull?.let(::parseDate)
                         ?: addedAt
                     if (total == null) (node["totalCount"] as? JsonPrimitive)?.longOrNull?.let { total = it.toInt() }
-                    val uri = node.str("uri")
+                    val isTrack = node.str("__typename") == "Track"
+                    val uri = node.str("uri") ?: node.str("_uri")?.takeIf { isTrack } ?: parentUri?.takeIf { isTrack }
                     when {
+                        isTrack && node.str("name") != null && (uri == null || uri.startsWith("spotify:track:")) -> {
+                            tracks += toTrack(node, uri, added)
+                            return
+                        }
                         uri != null && uri.startsWith("spotify:track:") && node.str("name") != null -> {
                             tracks += toTrack(node, uri, added)
                             return
@@ -67,7 +74,8 @@ object SpotifyWebParser {
                             playlists.putIfAbsent(id, SpotifyPlaylistRef(id, node.str("name")!!, ownerOf(node), countOf(node)))
                         }
                     }
-                    node.values.forEach { walk(it, added) }
+                    val wrapped = node.str("_uri")?.takeIf { it.startsWith("spotify:track:") }
+                    node.forEach { (key, child) -> walk(child, added, if (key == "data") wrapped else null) }
                 }
                 is JsonArray -> node.forEach { walk(it, addedAt) }
                 else -> Unit
@@ -77,7 +85,7 @@ object SpotifyWebParser {
         return SpotifyChunk(operation, tracks, playlists.values.toList(), total)
     }
 
-    private fun toTrack(o: JsonObject, uri: String, addedAt: Long?): SourceTrack {
+    private fun toTrack(o: JsonObject, uri: String?, addedAt: Long?): SourceTrack {
         val artists = ((o["artists"] as? JsonObject)?.get("items") as? JsonArray ?: o["artists"] as? JsonArray)
             ?.mapNotNull { a ->
                 val ao = a as? JsonObject ?: return@mapNotNull null

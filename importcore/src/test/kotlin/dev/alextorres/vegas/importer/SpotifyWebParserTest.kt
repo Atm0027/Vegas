@@ -65,4 +65,29 @@ class SpotifyWebParserTest {
         assertFalse(playlist.accept(SpotifyWebParser.parse("fetchPlaylist", this.liked), """{"variables":{"uri":"spotify:playlist:p9"}}"""))
         assertEquals(2, playlist.count)
     }
+
+    @Test
+    fun `liked songs whose uri is only on the wrapper are read`() {
+        // As the web player sends them: the song object has no "uri", only the wrapper's "_uri".
+        val text = """
+            {"data":{"me":{"library":{"tracks":{"__typename":"UserLibraryTrackPage","totalCount":2,"items":[
+              {"__typename":"UserLibraryTrackResponse","addedAt":{"isoString":"2024-05-01T10:00:00Z"},
+               "track":{"_uri":"spotify:track:aaa","data":{"__typename":"Track","name":"Song One",
+                 "artists":{"items":[{"uri":"spotify:artist:a","profile":{"name":"Artist A"}}]},
+                 "albumOfTrack":{"uri":"spotify:album:x","name":"Album X"},"duration":{"totalMilliseconds":201000}}}},
+              {"__typename":"UserLibraryTrackResponse","addedAt":{"isoString":"2024-04-01T10:00:00Z"},
+               "track":{"_uri":"spotify:track:bbb","data":{"__typename":"Track","name":"Song Two",
+                 "artists":{"items":[{"profile":{"name":"Artist C"}}]},"albumOfTrack":{"name":"Album Y"},"duration":{"totalMilliseconds":180500}}}}
+            ],"pagingInfo":{"offset":0,"limit":50}}}}}}
+        """.trimIndent()
+        val chunk = SpotifyWebParser.parse("fetchLibraryTracks", text)
+        assertEquals(listOf("Song One", "Song Two"), chunk.tracks.map { it.title })
+        assertEquals(listOf("spotify:track:aaa", "spotify:track:bbb"), chunk.tracks.map { it.sourceId })
+        assertEquals(listOf("Artist A"), chunk.tracks[0].artists)
+        assertEquals("Album X", chunk.tracks[0].album)
+        assertEquals(1714557600000L, chunk.tracks[0].addedAtMs)
+        val collector = SpotifyListCollector(null)
+        assertTrue(collector.accept(chunk, null))
+        assertTrue(collector.complete)
+    }
 }
