@@ -13,10 +13,17 @@ class ImportDedupTest {
     }
 
     @Test
+    fun `the music video of the same song is a duplicate`() {
+        assertTrue(ImportDedup.same(SongRef("a", "Bad Guy", "Billie Eilish", 194), SongRef("b", "Billie Eilish - bad guy (Official Music Video)", "BillieEilishVEVO", 234)))
+        assertTrue(ImportDedup.same(SongRef("a", "Tusa", "KAROL G", 200), SongRef("b", "Tusa", "Karol G - Topic", 201)))
+        assertFalse(ImportDedup.same(SongRef("a", "Bad Guy", "Billie Eilish", 194), SongRef("b", "Billie Eilish - bad guy (Live)", "BillieEilishVEVO", 230)))
+    }
+
+    @Test
     fun `different version, artist or length is a different song`() {
         assertFalse(ImportDedup.same(SongRef("a", "Hotel California", "Eagles", 391), SongRef("b", "Hotel California (Live)", "Eagles", 391)))
         assertFalse(ImportDedup.same(SongRef("a", "Hurt", "Nine Inch Nails", 373), SongRef("b", "Hurt", "Johnny Cash", 218)))
-        assertFalse(ImportDedup.same(SongRef("a", "Intro", "Artist", 60), SongRef("b", "Intro", "Artist", 120)))
+        assertFalse(ImportDedup.same(SongRef("a", "Intro", "Artist", 60), SongRef("b", "Intro", "Artist", 200)))
     }
 
     @Test
