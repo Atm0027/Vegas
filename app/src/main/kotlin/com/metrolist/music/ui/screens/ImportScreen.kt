@@ -13,6 +13,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -64,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -362,46 +364,61 @@ private fun ColumnScope.SpotifyConnect(viewModel: ImportViewModel) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { spotify.detach() } }
 
-    when (val st = state) {
-        SpotifyState.SignIn -> Text(stringResource(R.string.import_spotify_sign_in), modifier = Modifier.padding(vertical = 8.dp))
-        is SpotifyState.Library -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.import_spotify_reading_library, st.found), modifier = Modifier.padding(start = 12.dp))
-        }
-        is SpotifyState.Reading -> Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.import_spotify_reading_list, st.name, st.index, st.of), style = MaterialTheme.typography.titleSmall)
-            val expected = st.expected
-            if (expected != null && expected > 0) {
-                LinearProgressIndicator(progress = { (st.songs.toFloat() / expected).coerceAtMost(1f) }, modifier = Modifier.fillMaxWidth())
-                Text(stringResource(R.string.import_spotify_songs_of, st.songs, expected), style = MaterialTheme.typography.bodySmall)
-            } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(pluralStringResource(R.plurals.n_song, st.songs, st.songs), style = MaterialTheme.typography.bodySmall)
+    if (state is SpotifyState.SignIn) {
+        Text(stringResource(R.string.import_spotify_sign_in), modifier = Modifier.padding(vertical = 8.dp))
+    }
+    // The web player is only shown for signing in. Afterwards it keeps its full size (Spotify's pages size
+    // themselves to the screen) but stays covered, so the user only sees Vegas' own progress and lists.
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().weight(1f)) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                android.webkit.WebView(ctx).also {
+                    // AndroidView defaults to WRAP_CONTENT, which makes Chromium resolve 100vh to 0: Spotify's
+                    // pages size themselves with vh and would be clipped to nothing.
+                    it.layoutParams = android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    spotify.attach(it)
+                }
+            },
+        )
+        if (state !is SpotifyState.SignIn) {
+            Column(
+                Modifier
+                    .matchParentSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    // Touches stay on Vegas' screen and never reach the hidden page.
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
+            ) {
+                when (val st = state) {
+                    SpotifyState.SignIn -> Unit
+                    is SpotifyState.Library -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.import_spotify_reading_library, st.found), modifier = Modifier.padding(start = 12.dp))
+                    }
+                    is SpotifyState.Reading -> Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.import_spotify_reading_list, st.name, st.index, st.of), style = MaterialTheme.typography.titleSmall)
+                        val expected = st.expected
+                        if (expected != null && expected > 0) {
+                            LinearProgressIndicator(progress = { (st.songs.toFloat() / expected).coerceAtMost(1f) }, modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.import_spotify_songs_of, st.songs, expected), style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(pluralStringResource(R.plurals.n_song, st.songs, st.songs), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(stringResource(R.string.import_spotify_reading_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    is SpotifyState.Pick -> SpotifyPick(st.playlists, onRead = spotify::read, onSignOut = { scope.launch { spotify.signOut() } })
+                    is SpotifyState.Failed -> Column(Modifier.padding(vertical = 8.dp)) {
+                        Text(st.message, color = MaterialTheme.colorScheme.error)
+                        OutlinedButton(onClick = spotify::backToPick) { Text(stringResource(R.string.import_spotify_retry)) }
+                    }
+                }
             }
-            Text(stringResource(R.string.import_spotify_reading_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        is SpotifyState.Pick -> SpotifyPick(st.playlists, onRead = spotify::read, onSignOut = { scope.launch { spotify.signOut() } })
-        is SpotifyState.Failed -> Column(Modifier.padding(vertical = 8.dp)) {
-            Text(st.message, color = MaterialTheme.colorScheme.error)
-            OutlinedButton(onClick = spotify::backToPick) { Text(stringResource(R.string.import_spotify_retry)) }
         }
     }
-    // The web player itself; Vegas only reads what it loads. Large while signing in, small afterwards.
-    val webModifier = if (state is SpotifyState.SignIn) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().height(140.dp)
-    androidx.compose.ui.viewinterop.AndroidView(
-        modifier = webModifier.clip(RoundedCornerShape(8.dp)),
-        factory = { ctx ->
-            android.webkit.WebView(ctx).also {
-                // AndroidView defaults to WRAP_CONTENT, which makes Chromium resolve 100vh to 0: Spotify's
-                // pages size themselves with vh and would be clipped to nothing.
-                it.layoutParams = android.view.ViewGroup.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                spotify.attach(it)
-            }
-        },
-    )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
         OutlinedButton(onClick = viewModel::reset) { Text(stringResource(android.R.string.cancel)) }
     }
