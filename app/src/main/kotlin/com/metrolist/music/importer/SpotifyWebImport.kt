@@ -19,6 +19,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
@@ -114,7 +115,7 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!early && isWebPlayer(url)) view.evaluateJavascript(HOOK_JS, null)
                 // After signing in Spotify may stay on its account pages: go on to the web player.
-                if (!signedIn && url?.let(Uri::parse)?.host == "accounts.spotify.com" && hasSession()) view.loadUrl(WEB_PLAYER)
+                if (!signedIn && url?.let(Uri::parse)?.host == "accounts.spotify.com" && hasSession()) go(WEB_PLAYER)
                 if (!signedIn && isWebPlayer(url) && hasSession()) {
                     signedIn = true
                     readLibrary()
@@ -123,7 +124,7 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
         }
         signedIn = false
         _state.value = SpotifyState.SignIn
-        view.loadUrl(if (hasSession()) WEB_PLAYER else LOGIN_URL)
+        go(if (hasSession()) WEB_PLAYER else LOGIN_URL)
     }
 
     fun detach() {
@@ -138,6 +139,18 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
 
     private fun isWebPlayer(url: String?) = url?.let(Uri::parse)?.host == "open.spotify.com"
 
+    /**
+     * Loads [url] with the user agent it needs: the full web player is only served to desktop browsers,
+     * but Spotify's sign-in rejects a desktop agent coming from an Android WebView (its anti-bot check
+     * sees the mismatch), so account pages keep the WebView's default one.
+     */
+    private fun go(url: String) {
+        val view = webView ?: return
+        val agent = if (isWebPlayer(url)) DESKTOP_UA else WebSettings.getDefaultUserAgent(view.context)
+        if (view.settings.userAgentString != agent) view.settings.userAgentString = agent
+        view.loadUrl(url)
+    }
+
     /** Whether the WebView holds a Spotify session. Only checks the cookie's name, never its value. */
     private fun hasSession(): Boolean =
         CookieManager.getInstance().getCookie(WEB_PLAYER).orEmpty().split(';').any { it.trim().startsWith("sp_dc=") }
@@ -151,7 +164,7 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
                 lastChange = System.currentTimeMillis()
             }
             _state.value = SpotifyState.Library(0)
-            webView?.loadUrl(WEB_PLAYER)
+            go(WEB_PLAYER)
             scrollUntilIdle(idleMs = 10_000, maxMs = 90_000) { false }
             val found = synchronized(lock) {
                 collectingLibrary = false
@@ -178,7 +191,7 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
                     lastChange = System.currentTimeMillis()
                 }
                 _state.value = SpotifyState.Reading(name, i + 1, targets.size, 0, target?.trackCount)
-                webView?.loadUrl(if (target == null) LIKED_URL else "$WEB_PLAYER/playlist/${target.id}")
+                go(if (target == null) LIKED_URL else "$WEB_PLAYER/playlist/${target.id}")
                 scrollUntilIdle(idleMs = 12_000, maxMs = 6 * 60_000) { c.complete }
                 synchronized(lock) { collector = null }
                 if (c.count > 0) {
@@ -225,7 +238,7 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
             manager.flush()
             signedIn = false
             _state.value = SpotifyState.SignIn
-            webView?.loadUrl(LOGIN_URL)
+            go(LOGIN_URL)
         }
     }
 
