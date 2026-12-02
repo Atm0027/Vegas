@@ -390,7 +390,17 @@ private fun ColumnScope.SpotifyConnect(viewModel: ImportViewModel) {
     val webModifier = if (state is SpotifyState.SignIn) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().height(140.dp)
     androidx.compose.ui.viewinterop.AndroidView(
         modifier = webModifier.clip(RoundedCornerShape(8.dp)),
-        factory = { ctx -> android.webkit.WebView(ctx).also { spotify.attach(it) } },
+        factory = { ctx ->
+            android.webkit.WebView(ctx).also {
+                // AndroidView defaults to WRAP_CONTENT, which makes Chromium resolve 100vh to 0: Spotify's
+                // pages size themselves with vh and would be clipped to nothing.
+                it.layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                spotify.attach(it)
+            }
+        },
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
         OutlinedButton(onClick = viewModel::reset) { Text(stringResource(android.R.string.cancel)) }
