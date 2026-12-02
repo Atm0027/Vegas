@@ -540,6 +540,23 @@ fun LibraryPlaylistsScreen(
             }
         }
 
+        // Vegas: import playlists and liked songs from Spotify or another app.
+        androidx.compose.material3.SmallFloatingActionButton(
+            onClick = { navController.navigate("import") },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(
+                    LocalPlayerAwareWindowInsets.current
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                )
+                .padding(end = 20.dp, bottom = 88.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.library_add),
+                contentDescription = stringResource(R.string.import_playlists),
+            )
+        }
+
         // Always visible + button (no scroll hiding)
         FloatingActionButton(
             onClick = { showCreatePlaylistDialog = true },

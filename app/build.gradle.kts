@@ -224,6 +224,7 @@ dependencies {
     implementation(libs.coroutines.guava)
 
     implementation(libs.activity)
+    implementation(libs.androidx.webkit)
     implementation(libs.hilt.navigation)
     implementation(libs.datastore)
 
@@ -266,6 +267,7 @@ dependencies {
 
     implementation(project(":innertube"))
     implementation(project(":synccore"))
+    implementation(project(":importcore"))
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

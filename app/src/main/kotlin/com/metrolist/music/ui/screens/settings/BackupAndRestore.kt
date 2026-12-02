@@ -158,6 +158,12 @@ fun BackupAndRestore(
             items =
                 listOf(
                     Material3SettingsItem(
+                        title = { Text(stringResource(R.string.import_playlists)) },
+                        description = { Text(stringResource(R.string.import_playlists_summary)) },
+                        icon = painterResource(R.drawable.library_add),
+                        onClick = { navController.navigate("import") },
+                    ),
+                    Material3SettingsItem(
                         title = { Text(stringResource(R.string.action_backup)) },
                         icon = painterResource(R.drawable.backup),
                         onClick = {

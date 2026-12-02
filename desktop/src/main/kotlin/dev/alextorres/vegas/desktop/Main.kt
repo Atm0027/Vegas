@@ -132,6 +132,7 @@ fun main(args: Array<String>) {
     }
     val database = openDatabase(dataDir.resolve("vegas.db"))
     val library = Library(database)
+    val importer = dev.alextorres.vegas.desktop.importer.DesktopImport(library, scope, dataDir)
     val offline = OfflineLibrary(database, scope, folder = {
         settings.flow.value.downloadDir?.let { Path.of(it) } ?: OfflineFolder.defaultDir()
     })
@@ -249,7 +250,7 @@ fun main(args: Array<String>) {
             val screen by navigator.current.collectAsState()
             var addTarget by remember { mutableStateOf<List<Track>?>(null) }
             val deps = remember {
-                VegasDeps(controller, library, navigator, settings, addToPlaylist = { addTarget = it }, sync = sync, offline = offline, downloads = downloads)
+                VegasDeps(controller, library, navigator, settings, addToPlaylist = { addTarget = it }, sync = sync, offline = offline, downloads = downloads, importer = importer)
             }
             var fullPlayer by remember { mutableStateOf(false) }
             val seed = rememberArtworkSeed(player.current?.thumbnailUrl, prefs.dynamicColor, coil3.SingletonImageLoader.get(PlatformContext.INSTANCE))

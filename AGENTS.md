@@ -16,7 +16,7 @@ Vegas es un reproductor de música personal (Android + Windows) en Kotlin y Mate
 Con JDK 21:
 
 ```bash
-./gradlew :synccore:test :desktop:test :app:testPersonalDebugUnitTest :app:assemblePersonalDebug
+./gradlew :importcore:test :synccore:test :desktop:test :app:testPersonalDebugUnitTest :app:assemblePersonalDebug
 ```
 
 El APK de depuración queda en `app/build/outputs/apk/personal/debug/`. La app de Windows se abre con `./gradlew :desktop:run`.

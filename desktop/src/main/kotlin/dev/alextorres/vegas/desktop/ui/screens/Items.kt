@@ -89,6 +89,8 @@ class VegasDeps(
     val sync: dev.alextorres.vegas.desktop.sync.SyncService? = null,
     val offline: OfflineLibrary,
     val downloads: DownloadManager,
+    /** «Importar listas» from Spotify and other platforms. */
+    val importer: dev.alextorres.vegas.desktop.importer.DesktopImport,
 )
 
 val LocalVegas = compositionLocalOf<VegasDeps> { error("VegasDeps not provided") }

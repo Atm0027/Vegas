@@ -19,5 +19,6 @@ fun ScreenContent(screen: Screen) {
         Screen.Library -> LibraryScreen()
         Screen.Settings -> SettingsScreen()
         is Screen.LocalPlaylist -> LocalPlaylistScreen(screen.id)
+        Screen.Import -> ImportScreen()
     }
 }

@@ -47,6 +47,7 @@ object Strings {
     const val SKIP = "Omitir"
     const val NOTHING_PLAYING = "Nada en reproducción"
     const val EMPTY_LIBRARY = "Aún no tienes listas"
+    const val IMPORT_PLAYLISTS = "Importar"
     const val EMPTY_PLAYLIST = "Esta lista está vacía"
     const val NO_RESULTS = "Sin resultados"
     const val LOAD_ERROR = "No se ha podido cargar. Comprueba la conexión."

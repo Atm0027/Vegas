@@ -414,4 +414,7 @@ fun NavGraphBuilder.navigationBuilder(
     composable("settings/pc_sync") {
         com.metrolist.music.ui.screens.settings.PcSyncSettings(navController)
     }
+    composable("import") {
+        ImportScreen(navController)
+    }
 }
