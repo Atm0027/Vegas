@@ -90,7 +90,11 @@ object ImportReader {
     private val LIKED_NAMES = listOf(
         "liked songs", "liked", "me gusta", "canciones que te gustan", "tus me gusta", "favoritos",
         "favorites", "favourites", "loved tracks", "your library", "yourlibrary",
+        "titres likes", "titres aimes", "lieblingssongs", "musicas curtidas", "brani che ti piacciono",
     )
+
+    /** Whether a list name means liked songs («Canciones que te gustan», «Liked Songs»…). */
+    fun isLikedName(name: String): Boolean = TextNorm.plain(name.trim()) in LIKED_NAMES
 
     /** "Liked_Songs.csv" → LIKED; "Road_trip.csv" → playlist "Road trip". */
     fun collectionFromFileName(fileName: String): Pair<String, CollectionKind> {

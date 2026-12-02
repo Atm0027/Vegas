@@ -90,4 +90,41 @@ class SpotifyWebParserTest {
         assertTrue(collector.accept(chunk, null))
         assertTrue(collector.complete)
     }
+
+    private fun likedPage(offset: Int, withName: Boolean, vararg ids: String): String {
+        val items = ids.joinToString(",") { id ->
+            """{"addedAt":{"isoString":"2026-10-10T12:49:48Z"},"addedBy":{"data":{"__typename":"User","name":"Alex","uri":"spotify:user:u"}},
+              "itemV2":{"__typename":"TrackResponseWrapper","data":{"__typename":"Track","uri":"spotify:track:$id","name":"Song $id",
+                "albumOfTrack":{"name":"Album","uri":"spotify:album:x","artists":{"items":[{"profile":{"name":"Artist"},"uri":"spotify:artist:a"}]}},
+                "artists":{"items":[{"profile":{"name":"Artist"},"uri":"spotify:artist:a"}]},"trackDuration":{"totalMilliseconds":200000}}}}"""
+        }
+        val head = if (withName) """"name":"Canciones que te gustan","uri":"spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ",""" else ""
+        return """{"data":{"playlistV2":{"__typename":"Playlist",$head"content":{"__typename":"PlaylistItemsPage","items":[$items],
+            "pagingInfo":{"offset":$offset,"limit":25},"totalCount":3}}}}"""
+    }
+
+    private fun body(id: String, offset: Int) =
+        """{"variables":{"uri":"spotify:playlist:$id","offset":$offset,"limit":25},"operationName":"fetchPlaylist"}"""
+
+    @Test
+    fun `liked songs loaded as their own playlist are collected page by page`() {
+        val c = SpotifyListCollector(null)
+        val liked = "37i9dQZF1F5p3rmiWPIYgZ"
+        // Another playlist's later page (no name) is not taken as Me gusta.
+        assertFalse(c.accept(SpotifyWebParser.parse("fetchPlaylist", likedPage(25, false, "zz")), body("other", 25)))
+        assertTrue(c.accept(SpotifyWebParser.parse("fetchPlaylist", likedPage(0, true, "a", "b")), body(liked, 0)))
+        assertFalse(c.accept(SpotifyWebParser.parse("fetchPlaylist", likedPage(0, false, "x")), body("other", 0)))
+        assertTrue(c.accept(SpotifyWebParser.parse("fetchPlaylist", likedPage(25, false, "c")), body(liked, 25)))
+        assertEquals(listOf("Song a", "Song b", "Song c"), c.tracks.map { it.title })
+        assertEquals(1791636588000L, c.tracks[0].addedAtMs)
+        assertTrue(c.complete)
+    }
+
+    @Test
+    fun `liked playlist in an unknown language is taken from its first page`() {
+        val c = SpotifyListCollector(null)
+        val text = likedPage(0, true, "a").replace("Canciones que te gustan", "Polubione utwory")
+        assertTrue(c.accept(SpotifyWebParser.parse("fetchPlaylist", text), body("37i9dQZF1F5p3rmiWPIYgZ", 0)))
+        assertEquals(1, c.count)
+    }
 }
