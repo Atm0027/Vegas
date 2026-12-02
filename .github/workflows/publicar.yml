@@ -1,14 +1,19 @@
 # Compila el APK de Android y el instalador MSI de Windows y los adjunta a una
 # versión de GitHub (Release). Pasos completos en docs/vegas/publicar.md.
 #
-# - Al subir una etiqueta vX.Y.Z-N: compila, firma el APK y crea un BORRADOR de
-#   versión con los dos archivos. Se publica a mano desde GitHub tras revisarlo.
+# - Al llegar cambios a main: calcula la versión con los commits. Si hay algún
+#   feat/fix/perf/revert desde la última etiqueta, compila, firma el APK, crea la
+#   etiqueta vX.Y.Z-N y PUBLICA la versión (queda como «Latest», así los botones de
+#   descarga del README dan siempre la última). Si no (docs, ci, chore…), no hace nada.
+# - Al subir a mano una etiqueta vX.Y.Z-N: lo mismo para esa etiqueta.
 # - Manualmente (Actions → «Publicar Vegas» → Run workflow) o en una PR que toque
 #   el empaquetado: solo compila y deja los archivos como artefactos del workflow.
 name: Publicar Vegas
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*-*"
   workflow_dispatch:
@@ -26,11 +31,73 @@ permissions:
 
 concurrency:
   group: publicar-${{ github.ref }}
-  cancel-in-progress: true
+  # En main no se corta una publicación a medias: la siguiente espera su turno.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  preparar:
+    name: Decidir la versión
+    runs-on: ubuntu-latest
+    outputs:
+      construir: ${{ steps.decidir.outputs.construir }}
+      etiqueta: ${{ steps.decidir.outputs.etiqueta }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: github.ref == 'refs/heads/main'
+
+      - name: Decidir
+        id: decidir
+        env:
+          EVENTO: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_TIPO: ${{ github.ref_type }}
+          REF_NOMBRE: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TIPO" = "tag" ]; then
+            echo "Etiqueta subida a mano: $REF_NOMBRE"
+            { echo "construir=true"; echo "etiqueta=$REF_NOMBRE"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENTO" != "push" ] || [ "$REF" != "refs/heads/main" ]; then
+            echo "Solo compilar (sin versión)."
+            echo "construir=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git tag --points-at HEAD | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then
+            echo "Este commit ya tiene etiqueta de versión; nada que publicar."
+            echo "construir=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          etiqueta=$(./gradlew -q --console=plain :app:imprimirEtiqueta | tail -n 1 | tr -d '\r')
+          previa=$(git describe --tags --abbrev=0 --match 'v*.*.*-*' 2>/dev/null || true)
+          nombre() { local e="${1#v}"; echo "${e%-*}"; }
+          echo "Etiqueta calculada: $etiqueta (anterior: ${previa:-ninguna})"
+          if ! [[ "$etiqueta" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+            echo "::error::La etiqueta calculada «$etiqueta» no tiene el formato vX.Y.Z-N."
+            exit 1
+          fi
+          if [ -n "$previa" ] && [ "$(nombre "$etiqueta")" = "$(nombre "$previa")" ]; then
+            echo "::notice::Sin feat/fix desde $previa: no se publica versión nueva."
+            echo "construir=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "construir=true"; echo "etiqueta=$etiqueta"; } >> "$GITHUB_OUTPUT"
+
   android:
     name: APK de Android
+    needs: preparar
+    if: needs.preparar.outputs.construir == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -61,7 +128,7 @@ jobs:
             # Solo deja caracteres base64: desde PowerShell el secreto puede llegar con \r\n o BOM.
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > app/keystore/release.keystore
             echo "Clave de firma lista."
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
+          elif [ -n "${{ needs.preparar.outputs.etiqueta }}" ]; then
             echo "::error::Falta el secreto ANDROID_KEYSTORE_BASE64. Sin él el APK no se puede instalar. Ver docs/vegas/publicar.md."
             exit 1
           else
@@ -104,6 +171,8 @@ jobs:
 
   windows:
     name: Instalador de Windows
+    needs: preparar
+    if: needs.preparar.outputs.construir == 'true'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -138,9 +207,9 @@ jobs:
           if-no-files-found: error
 
   version:
-    name: Borrador de versión
-    if: github.ref_type == 'tag'
-    needs: [android, windows]
+    name: Publicar la versión
+    if: needs.preparar.outputs.etiqueta != ''
+    needs: [preparar, android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -158,9 +227,16 @@ jobs:
         working-directory: salida
         run: sha256sum Vegas-Android.apk Vegas-Windows.msi > SHA256SUMS.txt && cat SHA256SUMS.txt
 
+      - name: Etiqueta local
+        env:
+          ETIQUETA: ${{ needs.preparar.outputs.etiqueta }}
+        run: |
+          # Para las notas (git log anterior..etiqueta). La de GitHub la crea `gh release create`.
+          git rev-parse -q --verify "refs/tags/$ETIQUETA" > /dev/null || git tag "$ETIQUETA" "$GITHUB_SHA"
+
       - name: Notas de la versión
         env:
-          ETIQUETA: ${{ github.ref_name }}
+          ETIQUETA: ${{ needs.preparar.outputs.etiqueta }}
         run: |
           nombre="${ETIQUETA#v}"; nombre="${nombre%-*}"
           echo "NOMBRE=$nombre" >> "$GITHUB_ENV"
@@ -182,15 +258,17 @@ jobs:
           } > notas.md
           cat notas.md
 
-      - name: Crear o actualizar el borrador
+      - name: Crear o actualizar la versión
         env:
           GH_TOKEN: ${{ github.token }}
-          ETIQUETA: ${{ github.ref_name }}
+          ETIQUETA: ${{ needs.preparar.outputs.etiqueta }}
         run: |
           archivos="salida/Vegas-Android.apk salida/Vegas-Windows.msi salida/SHA256SUMS.txt"
           if gh release view "$ETIQUETA" > /dev/null 2>&1; then
             gh release upload "$ETIQUETA" $archivos --clobber
-            gh release edit "$ETIQUETA" --notes-file notas.md
+            gh release edit "$ETIQUETA" --notes-file notas.md --draft=false --latest
           else
-            gh release create "$ETIQUETA" $archivos --draft --title "Vegas $NOMBRE" --notes-file notas.md
+            # --target crea en GitHub la etiqueta sobre este commit si aún no existe.
+            gh release create "$ETIQUETA" $archivos --target "$GITHUB_SHA" --latest \
+              --title "Vegas $NOMBRE" --notes-file notas.md
           fi

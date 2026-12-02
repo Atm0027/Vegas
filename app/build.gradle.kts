@@ -304,3 +304,11 @@ tasks.register<Exec>("publicarVersion") {
     description = "Crea la etiqueta git ${versionVegas.etiqueta} para la versión actual."
     commandLine("git", "tag", versionVegas.etiqueta)
 }
+
+// El workflow de publicación lo usa para saber qué etiqueta crear al llegar cambios a main.
+tasks.register("imprimirEtiqueta") {
+    group = "vegas"
+    description = "Imprime la etiqueta que le toca a la versión actual."
+    val etiqueta = versionVegas.etiqueta
+    doLast { println(etiqueta) }
+}
