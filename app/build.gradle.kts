@@ -59,12 +59,11 @@ android {
 
     flavorDimensions += listOf("variant")
     productFlavors {
-        // Vegas personal build - no gcast, no updater
+        // Vegas personal build - no gcast
         create("personal") {
             dimension = "variant"
             isDefault = true
             buildConfigField("Boolean", "CAST_AVAILABLE", "false")
-            buildConfigField("Boolean", "UPDATER_AVAILABLE", "false")
         }
     }
 
@@ -113,6 +112,8 @@ android {
             isShrinkResources = true
             isCrunchPngs = false
             isDebuggable = false
+            // Solo la Vegas publicada se actualiza sola: el APK de Releases lleva su firma.
+            buildConfigField("Boolean", "UPDATER_AVAILABLE", "true")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -123,6 +124,8 @@ android {
                 applicationIdSuffix = ".debug"
             }
             isDebuggable = true
+            // La Debug (.debug) tiene otra firma: el APK de Releases no se instala encima.
+            buildConfigField("Boolean", "UPDATER_AVAILABLE", "false")
             if (appNameOverride == null) {
                 resValue("string", "app_name", "Vegas Debug")
             }

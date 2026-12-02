@@ -24,7 +24,7 @@ import com.metrolist.music.utils.Updater
 
 @Composable
 fun ReleaseNotesCard() {
-    val releaseInfo = Updater.getCachedLatestRelease() ?: return
+    val releaseInfo = Updater.getCachedUpdate() ?: return
 
     Card(
         modifier = Modifier
@@ -44,7 +44,7 @@ fun ReleaseNotesCard() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = releaseInfo.description,
+                text = releaseInfo.notas,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(vertical = 2.dp)
             )
