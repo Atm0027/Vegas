@@ -18,7 +18,7 @@ class MatcherAndSessionTest {
         }
 
     @Test
-    fun `exact song is found and beats the music video`() = runBlocking {
+    fun `exact song is found and beats the music video`() = runBlocking<Unit> {
         val t = SourceTrack("Bohemian Rhapsody - Remastered 2011", listOf("Queen"), "A Night at the Opera", 354_320)
         val r = TrackMatcher.match(
             t,
@@ -43,21 +43,21 @@ class MatcherAndSessionTest {
     }
 
     @Test
-    fun `same title by another artist is not found`() = runBlocking {
+    fun `same title by another artist is not found`() = runBlocking<Unit> {
         val t = SourceTrack("Hurt", listOf("Nine Inch Nails"), durationMs = 373_000)
         val r = TrackMatcher.match(t, searchOf("hurt" to listOf(song("c", "Hurt", "Johnny Cash", 218))))
         assertTrue(r.status != MatchStatus.FOUND)
     }
 
     @Test
-    fun `without duration a clear title and artist match is still found`() = runBlocking {
+    fun `without duration a clear title and artist match is still found`() = runBlocking<Unit> {
         val t = SourceTrack("Eye of the Tiger", listOf("Survivor"), "Eye of the Tiger")
         val r = TrackMatcher.match(t, searchOf("eye of the tiger" to listOf(song("e", "Eye of the Tiger", "Survivor", 245, album = "Eye of the Tiger"))))
         assertEquals(MatchStatus.FOUND, r.status)
     }
 
     @Test
-    fun `isrc hit is accepted only when the title agrees`() = runBlocking {
+    fun `isrc hit is accepted only when the title agrees`() = runBlocking<Unit> {
         val t = SourceTrack("Under Pressure", listOf("Queen", "David Bowie"), durationMs = 248_000, isrc = "GBUM71029605")
         val wrong = TrackMatcher.match(t, searchOf("GBUM" to listOf(song("x", "Totally Different", "Someone", 100))))
         assertTrue(wrong.best?.videoId != "x" || wrong.status == MatchStatus.NOT_FOUND)
@@ -67,7 +67,7 @@ class MatcherAndSessionTest {
     }
 
     @Test
-    fun `nothing in songs falls back to videos`() = runBlocking {
+    fun `nothing in songs falls back to videos`() = runBlocking<Unit> {
         val t = SourceTrack("Rare Demo Song", listOf("Indie Band"), durationMs = 200_000)
         val r = TrackMatcher.match(t, searchOf(videos = listOf(song("v", "Indie Band - Rare Demo Song", "Indie Band", 201, isSong = false))))
         assertEquals("v", r.best?.videoId)
@@ -75,7 +75,7 @@ class MatcherAndSessionTest {
     }
 
     @Test
-    fun `session matches, reviews, plans and remembers choices`() = runBlocking {
+    fun `session matches, reviews, plans and remembers choices`() = runBlocking<Unit> {
         val dir = Files.createTempDirectory("imp").toFile()
         val cacheFile = File(dir, "match-cache.json")
         val a = SourceTrack("Song A", listOf("Artist"), durationMs = 200_000, sourceId = "s:a")
@@ -126,7 +126,7 @@ class MatcherAndSessionTest {
     }
 
     @Test
-    fun `search errors are retried and end as error, not crash`() = runBlocking {
+    fun `search errors are retried and end as error, not crash`() = runBlocking<Unit> {
         val bundle = ImportBundle("CSV", listOf(SourceCollection("L", CollectionKind.PLAYLIST, listOf(SourceTrack("X", listOf("Y"))))))
         val session = ImportSession(bundle, retryDelaysMs = listOf(1, 1))
         session.match(CandidateSearch { _, _ -> error("429") })
