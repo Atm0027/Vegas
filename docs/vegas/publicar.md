@@ -1,6 +1,6 @@
 # Publicar una versión de Vegas
 
-El workflow [`publicar.yml`](../../.github/workflows/publicar.yml) compila en GitHub Actions el APK de Android (flavor `personal`, `release`) y el instalador MSI de Windows, y los deja en un **borrador** de versión (Release). Nada se publica hasta que lo apruebas en GitHub.
+El workflow [`publicar.yml`](../../.github/workflows/publicar.yml) compila en GitHub Actions el APK de Android (flavor `personal`, `release`) y el instalador MSI de Windows, y los publica como versión (Release) de GitHub. Se hace solo cada vez que llegan a `main` commits `feat`/`fix`/`perf`/`revert`.
 
 ## Preparación, una sola vez: la clave de firma del APK
 
@@ -34,20 +34,16 @@ Para firmar en local en vez de en GitHub: copia la clave a `app/keystore/release
 
 ## Publicar
 
-1. Con `main` actualizado, crea la etiqueta de la versión. La tarea calcula el nombre a partir de los commits (`feat:` sube la minor, `fix:` la patch):
+Es automático: basta con fusionar en `main` (por ejemplo, aceptar una PR).
 
-   ```bash
-   ./gradlew publicarVersion   # crea la etiqueta vX.Y.Z-N
-   git push origin --tags
-   ```
-
-2. Al llegar la etiqueta, el workflow compila el APK y el MSI (tarda un rato) y crea un borrador en **Releases** con:
+1. En cada push a `main`, el workflow calcula la versión a partir de los commits desde la última etiqueta (`feat:` sube la minor, `fix:`/`perf:`/`revert:` la patch, `!` o `BREAKING CHANGE:` la major). Si solo hay `docs`, `ci`, `chore`, `test`…, no publica nada.
+2. Si toca versión nueva, compila el APK firmado y el MSI (tarda unos 10–15 minutos), crea la etiqueta `vX.Y.Z-N` sobre ese commit y publica la versión en **Releases** como «Latest», con:
    - `Vegas-Android.apk` y `Vegas-Windows.msi` (nombres fijos, para que los enlaces de «última versión» del README sirvan siempre),
    - `SHA256SUMS.txt`,
    - notas generadas con [`plantilla-notas-version.md`](../../.github/plantilla-notas-version.md) y la lista de `feat`/`fix` desde la etiqueta anterior.
-3. Revisa el borrador: instala el APK en el móvil y el MSI en el PC, retoca las notas si hace falta y pulsa **Publish release**.
+3. Si algo falla, la versión no se publica: relanza el workflow desde **Actions** (si la versión ya existe, sustituye los archivos).
 
-Si el workflow falla, se puede relanzar desde **Actions**; si el borrador ya existe, sustituye los archivos.
+Para forzar una versión concreta sigue funcionando la vía manual: `./gradlew publicarVersion` crea la etiqueta en local y `git push origin <etiqueta>` lanza la misma publicación. `./gradlew :app:imprimirEtiqueta` muestra qué etiqueta tocaría sin crearla.
 
 ## Comprobar sin publicar
 
