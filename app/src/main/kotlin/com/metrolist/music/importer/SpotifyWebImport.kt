@@ -300,6 +300,9 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
                 }
               }
               window.scrollTo(0, document.body.scrollHeight);
+              // Song lists are virtualised: bringing the last row into view makes the page load more.
+              var rows = document.querySelectorAll('[data-testid="tracklist-row"]');
+              if (rows.length) rows[rows.length - 1].scrollIntoView({ block: 'end' });
             })();
         """.trimIndent()
     }

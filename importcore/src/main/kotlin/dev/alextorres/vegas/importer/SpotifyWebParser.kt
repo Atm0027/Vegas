@@ -119,10 +119,17 @@ class SpotifyListCollector(val targetId: String?) {
     val count: Int get() = seen.size
     val tracks: List<SourceTrack> get() = seen.values.toList()
 
+    /**
+     * Liked songs: the web player now loads «Canciones que te gustan» as a playlist of its own
+     * (fetchPlaylist with a generated spotify:playlist id; only the first page says its name). The
+     * collector locks onto that id on the liked page and then keeps only its pages.
+     */
+    private var likedPlaylistId: String? = null
+
     /** True when the chunk belongs to this list and added songs. */
     fun accept(chunk: SpotifyChunk, requestBody: String?): Boolean {
         val ours = if (targetId == null) {
-            SpotifyWebParser.isLikedTracks(chunk.operation)
+            SpotifyWebParser.isLikedTracks(chunk.operation) || isLikedPlaylist(chunk, requestBody)
         } else {
             SpotifyWebParser.isPlaylistTracks(chunk.operation) && (requestBody == null || targetId in requestBody)
         }
@@ -134,4 +141,21 @@ class SpotifyListCollector(val targetId: String?) {
     }
 
     val complete: Boolean get() = expected?.let { seen.size >= it } ?: false
+
+    private fun isLikedPlaylist(chunk: SpotifyChunk, requestBody: String?): Boolean {
+        if (!SpotifyWebParser.isPlaylistTracks(chunk.operation)) return false
+        val id = requestBody?.let { PLAYLIST_ID.find(it)?.groupValues?.get(1) } ?: return false
+        likedPlaylistId?.let { return it == id }
+        // First page: the response names the list. If the name is in a language Vegas does not know,
+        // the first page of a playlist loaded on the liked page is taken as it.
+        val named = chunk.playlists.firstOrNull { it.id == id } ?: return false
+        if (!ImportReader.isLikedName(named.name) && !FIRST_PAGE.containsMatchIn(requestBody)) return false
+        likedPlaylistId = id
+        return true
+    }
+
+    private companion object {
+        val PLAYLIST_ID = Regex("""spotify:playlist:([A-Za-z0-9]+)""")
+        val FIRST_PAGE = Regex(""""offset"\s*:\s*0[,}]""")
+    }
 }
