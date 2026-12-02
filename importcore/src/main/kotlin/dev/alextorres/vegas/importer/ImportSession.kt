@@ -166,17 +166,15 @@ class ImportSession(
         return ImportPlan(
             s.selected.sorted().map { index ->
                 val collection = s.bundle.collections[index]
-                val songs = mutableListOf<Pair<SourceTrack, Candidate>>()
+                val found = mutableListOf<Pair<SourceTrack, Candidate>>()
                 val missing = mutableListOf<SourceTrack>()
-                val seen = HashSet<String>()
                 collection.tracks.forEach { t ->
                     val item = s.items[t.cacheKey]
                     val c = item?.chosen?.takeIf { item.willImport }
-                    when {
-                        c == null -> missing += t
-                        seen.add(c.videoId) -> songs += t to c
-                    }
+                    if (c == null) missing += t else found += t to c
                 }
+                // The same song twice in one list (also as two different uploads) is kept once.
+                val songs = ImportDedup.onlyNew(found, emptyList()) { it.second.toSongRef() }
                 PlannedCollection(collection, songs, missing)
             },
         )

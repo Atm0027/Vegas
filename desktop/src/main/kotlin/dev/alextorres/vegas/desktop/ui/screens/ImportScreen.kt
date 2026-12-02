@@ -290,6 +290,7 @@ private fun Done(report: ImportReport, importer: DesktopImport, onLibrary: () ->
         } else {
             Text(
                 "Listo: ${if (report.playlists == 1) "1 lista" else "${report.playlists} listas"} con ${report.songs} canciones." +
+                    (if (report.duplicates > 0) " ${report.duplicates} ya estaban en la lista y no se repitieron." else "") +
                     if (report.missing.isNotEmpty()) " ${report.missing.size} no se importaron." else "",
                 style = MaterialTheme.typography.titleMedium,
             )

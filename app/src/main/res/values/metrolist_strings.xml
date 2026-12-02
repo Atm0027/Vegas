@@ -962,4 +962,5 @@
     <string name="import_spotify_sign_out">Sign out of Spotify</string>
     <string name="import_spotify_liked">Liked Songs</string>
     <string name="import_spotify_read">Read from Spotify</string>
+    <string name="import_done_duplicates">%d were already there and were not repeated.</string>
 </resources>

@@ -847,4 +847,5 @@
     <string name="import_spotify_sign_out">Cerrar sesión de Spotify</string>
     <string name="import_spotify_liked">Canciones que te gustan</string>
     <string name="import_spotify_read">Leer de Spotify</string>
+    <string name="import_done_duplicates">%d ya estaban y no se han repetido.</string>
 </resources>

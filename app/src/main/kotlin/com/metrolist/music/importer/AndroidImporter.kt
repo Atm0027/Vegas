@@ -13,21 +13,25 @@ import com.metrolist.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedC
 import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.db.entities.PlaylistEntity
 import com.metrolist.music.db.entities.PlaylistSongMap
+import com.metrolist.music.db.entities.Song
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.ui.utils.resize
 import dev.alextorres.vegas.importer.Candidate
 import dev.alextorres.vegas.importer.CandidateSearch
 import dev.alextorres.vegas.importer.CollectionKind
+import dev.alextorres.vegas.importer.ImportDedup
 import dev.alextorres.vegas.importer.ImportPlan
 import dev.alextorres.vegas.importer.SearchKind
+import dev.alextorres.vegas.importer.SongRef
 import dev.alextorres.vegas.importer.SourceCollection
 import dev.alextorres.vegas.importer.SourceTrack
+import dev.alextorres.vegas.importer.toSongRef
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-data class ImportReport(val playlists: Int, val songs: Int, val liked: Int, val missing: List<SourceTrack>)
+data class ImportReport(val playlists: Int, val songs: Int, val liked: Int, val missing: List<SourceTrack>, val duplicates: Int = 0)
 
 object AndroidImporter {
     fun SongItem.toCandidate(): Candidate =
@@ -80,21 +84,28 @@ object AndroidImporter {
         var playlists = 0
         var songs = 0
         var liked = 0
+        var duplicates = 0
         val now = LocalDateTime.now()
+        val likedRefs = database.likedSongsByCreateDateAsc().first().map { it.toSongRef() }.toMutableList()
         plan.collections.forEach { planned ->
             if (planned.songs.isEmpty()) return@forEach
             database.withTransaction {
-                planned.songs.forEach { (_, c) -> insert(c.toMediaMetadata()) }
                 if (planned.source.kind == CollectionKind.LIKED && !likedAsPlaylist) {
-                    planned.songs.forEachIndexed { i, (track, c) ->
+                    // Already liked, also as another upload of the same song: left as it is.
+                    val fresh = ImportDedup.onlyNew(planned.songs, likedRefs) { it.second.toSongRef() }
+                    duplicates += planned.songs.size - fresh.size
+                    fresh.forEachIndexed { i, (track, c) ->
+                        insert(c.toMediaMetadata())
                         val song = getSongByIdBlocking(c.videoId)?.song ?: return@forEachIndexed
                         val date = track.addedAtMs?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
                             ?: now.minusSeconds(i.toLong())
                         if (!song.liked) {
                             update(song.copy(liked = true, likedDate = date, inLibrary = song.inLibrary ?: now))
+                            likedRefs += c.toSongRef()
                             liked++
                         }
                     }
+                    songs += fresh.size
                 } else {
                     val name = targetName(planned.source, platform, likedPrefix)
                     val target = existing.firstOrNull { it.name.equals(name, ignoreCase = true) && it.isEditable && name in mergeInto }
@@ -103,23 +114,25 @@ object AndroidImporter {
                         bookmarkedAt = now,
                         isEditable = true,
                     ).also { insert(it) }.id
-                    val present = if (target != null) songsAlreadyIn(planned.songs.map { it.second.videoId }, playlistId) else emptySet()
+                    // Songs already in the list, also as another upload of the same song, are skipped.
+                    val present = if (target != null) playlistSongs(playlistId, Int.MAX_VALUE, 0).map { it.song.toSongRef() } else emptyList()
+                    val fresh = ImportDedup.onlyNew(planned.songs, present) { it.second.toSongRef() }
+                    duplicates += planned.songs.size - fresh.size
                     var position = nextPlaylistSongPosition(playlistId)
-                    planned.songs.forEach { (_, c) ->
-                        if (c.videoId in present) return@forEach
+                    fresh.forEach { (_, c) ->
+                        insert(c.toMediaMetadata())
                         insert(PlaylistSongMap(songId = c.videoId, playlistId = playlistId, position = position++))
                         if (getSongByIdBlocking(c.videoId)?.song?.inLibrary == null) inLibrary(c.videoId, now)
                     }
+                    songs += fresh.size
                     playlists++
                 }
-                songs += planned.songs.size
             }
         }
-        return ImportReport(playlists, songs, liked, plan.missing)
+        return ImportReport(playlists, songs, liked, plan.missing, duplicates)
     }
 
-    private fun MusicDatabase.songsAlreadyIn(ids: List<String>, playlistId: String): Set<String> =
-        ids.filterTo(HashSet()) { id -> playlistSongMaps(id).any { it.playlistId == playlistId } }
+    private fun Song.toSongRef() = SongRef(id, song.title, orderedArtists.firstOrNull()?.name, song.duration.takeIf { it > 0 })
 
     fun uniqueName(name: String, taken: Set<String>): String {
         if (name.lowercase() !in taken) return name

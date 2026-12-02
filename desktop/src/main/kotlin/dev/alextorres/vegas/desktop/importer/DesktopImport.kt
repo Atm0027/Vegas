@@ -15,13 +15,16 @@ import dev.alextorres.vegas.desktop.playback.Track
 import dev.alextorres.vegas.importer.Candidate
 import dev.alextorres.vegas.importer.CandidateSearch
 import dev.alextorres.vegas.importer.CollectionKind
+import dev.alextorres.vegas.importer.ImportDedup
 import dev.alextorres.vegas.importer.ImportFile
 import dev.alextorres.vegas.importer.ImportReader
 import dev.alextorres.vegas.importer.ImportSession
 import dev.alextorres.vegas.importer.MatchCache
 import dev.alextorres.vegas.importer.SearchKind
+import dev.alextorres.vegas.importer.SongRef
 import dev.alextorres.vegas.importer.SourceCollection
 import dev.alextorres.vegas.importer.SourceTrack
+import dev.alextorres.vegas.importer.toSongRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,7 +51,7 @@ sealed interface ImportPhase {
     data class Done(val report: ImportReport) : ImportPhase
 }
 
-data class ImportReport(val playlists: Int, val songs: Int, val missing: List<SourceTrack>, val error: String? = null)
+data class ImportReport(val playlists: Int, val songs: Int, val missing: List<SourceTrack>, val error: String? = null, val duplicates: Int = 0)
 
 fun SongItem.toCandidate(): Candidate =
     Candidate(
@@ -133,6 +136,8 @@ class DesktopImport(
                 val plan = session.plan()
                 val existing = library.playlists().first()
                 var lists = 0
+                var songs = 0
+                var duplicates = 0
                 plan.collections.forEach { planned ->
                     if (planned.songs.isEmpty()) return@forEach
                     val index = session.state.value.bundle.collections.indexOf(planned.source)
@@ -142,10 +147,17 @@ class DesktopImport(
                     } else {
                         null
                     } ?: library.createPlaylist(uniqueName(name, existing.map { it.name }))
-                    library.addTracks(id, planned.songs.map { it.second.toTrack() })
+                    // Songs already in the list, also as another upload of the same song, are skipped.
+                    val present = library.entries(id).first().map { e ->
+                        SongRef(e.song.id, e.song.title, e.song.artists.substringBefore(", ").ifBlank { null }, e.song.durationMs?.let { (it / 1000).toInt() })
+                    }
+                    val fresh = ImportDedup.onlyNew(planned.songs, present) { it.second.toSongRef() }
+                    duplicates += planned.songs.size - fresh.size
+                    library.addTracks(id, fresh.map { it.second.toTrack() })
+                    songs += fresh.size
                     lists++
                 }
-                ImportReport(lists, plan.songCount, plan.missing)
+                ImportReport(lists, songs, plan.missing, duplicates = duplicates)
             }.getOrElse { ImportReport(0, 0, emptyList(), error = it.message ?: it.javaClass.simpleName) }
             session.saveCache()
             _phase.value = ImportPhase.Done(report)

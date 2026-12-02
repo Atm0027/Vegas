@@ -337,6 +337,7 @@ private fun ColumnScope.Done(report: ImportReport?, error: String?, viewModel: I
         Text(stringResource(R.string.import_failed, error.orEmpty()), color = MaterialTheme.colorScheme.error)
     } else {
         Text(stringResource(R.string.import_done, report.playlists, report.songs, report.liked), style = MaterialTheme.typography.titleMedium)
+        if (report.duplicates > 0) Text(stringResource(R.string.import_done_duplicates, report.duplicates), modifier = Modifier.padding(top = 4.dp))
         if (report.missing.isNotEmpty()) {
             Text(stringResource(R.string.import_done_missing, report.missing.size), modifier = Modifier.padding(top = 4.dp))
             OutlinedButton(modifier = Modifier.padding(vertical = 8.dp), onClick = {
