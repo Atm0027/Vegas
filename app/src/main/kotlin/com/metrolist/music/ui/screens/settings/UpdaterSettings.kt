@@ -20,10 +20,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +47,11 @@ import com.metrolist.music.ui.component.IconButton
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.ui.utils.backToMain
+import com.metrolist.music.ui.component.EstadoActualizacionTexto
 import com.metrolist.music.utils.Updater
+import com.metrolist.music.utils.update.ActualizacionApk
+import com.metrolist.music.utils.update.EstadoActualizacion
+import com.metrolist.music.utils.update.VersionPublicada
 import com.metrolist.music.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,11 +67,11 @@ fun UpdaterScreen(
 
     val context = LocalContext.current
     var isChecking by remember { mutableStateOf(false) }
-    var updateAvailable by remember { mutableStateOf(false) }
-    var latestVersion by remember { mutableStateOf<String?>(null) }
+    var pendingUpdate by remember { mutableStateOf<VersionPublicada?>(Updater.getCachedUpdate()) }
+    var latestVersion by remember { mutableStateOf(Updater.getCachedLatestRelease()?.version) }
     var showChangelog by remember { mutableStateOf(false) }
-    var changelogContent by remember { mutableStateOf<String?>(null) }
     var checkError by remember { mutableStateOf<String?>(null) }
+    val estado by ActualizacionApk.estado.collectAsState()
     val failedToCheckUpdatesTemplate = stringResource(R.string.failed_to_check_updates)
 
     val coroutineScope = rememberCoroutineScope()
@@ -78,11 +84,8 @@ fun UpdaterScreen(
                 Updater
                     .checkForUpdate(forceRefresh = true)
                     .onSuccess { (releaseInfo, hasUpdate) ->
-                        if (releaseInfo != null) {
-                            latestVersion = releaseInfo.versionName
-                            updateAvailable = hasUpdate
-                            changelogContent = releaseInfo.description
-                        }
+                        latestVersion = releaseInfo?.version
+                        pendingUpdate = releaseInfo?.takeIf { hasUpdate }
                     }.onFailure {
                         checkError = String.format(failedToCheckUpdatesTemplate, it.message ?: "Unknown error")
                     }
@@ -122,9 +125,7 @@ fun UpdaterScreen(
                             Text(stringResource(R.string.version_format, BuildConfig.VERSION_NAME))
                         },
                         description = {
-                            val arch = BuildConfig.ARCHITECTURE
-                            val variant = if (BuildConfig.CAST_AVAILABLE) "GMS" else "FOSS"
-                            Text("$arch - $variant")
+                            Text(stringResource(R.string.version_code_format, BuildConfig.VERSION_CODE))
                         },
                     ),
                 ),
@@ -179,6 +180,8 @@ fun UpdaterScreen(
                         title = {
                             if (isChecking) {
                                 Text(stringResource(R.string.checking_for_updates))
+                            } else if (latestVersion != null && pendingUpdate == null) {
+                                Text(stringResource(R.string.update_up_to_date))
                             } else if (latestVersion != null) {
                                 Text(stringResource(R.string.latest_version_format, latestVersion!!))
                             } else {
@@ -191,7 +194,7 @@ fun UpdaterScreen(
                                     modifier = Modifier.padding(end = 16.dp),
                                     strokeWidth = 2.dp,
                                 )
-                            } else if (updateAvailable) {
+                            } else if (pendingUpdate != null) {
                                 Icon(
                                     painter = painterResource(R.drawable.download),
                                     contentDescription = stringResource(R.string.update_available_title),
@@ -214,9 +217,24 @@ fun UpdaterScreen(
             )
         }
 
-        if (updateAvailable && latestVersion != null) {
+        pendingUpdate?.let { update ->
+            val descargando = estado is EstadoActualizacion.Descargando
             Spacer(Modifier.height(16.dp))
             Button(
+                enabled = !descargando,
+                onClick = { ActualizacionApk.actualizar(context, update) },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+            ) {
+                Text(stringResource(R.string.update_to_version, update.version))
+            }
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                EstadoActualizacionTexto(estado)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
                 onClick = { showChangelog = !showChangelog },
                 modifier =
                     Modifier
@@ -226,10 +244,10 @@ fun UpdaterScreen(
                 Text(if (showChangelog) stringResource(R.string.hide_changelog) else stringResource(R.string.view_changelog))
             }
 
-            if (showChangelog && changelogContent != null) {
+            if (showChangelog) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = changelogContent!!,
+                    text = update.notas.ifBlank { stringResource(R.string.changelog_empty) },
                     style = MaterialTheme.typography.bodySmall,
                     modifier =
                         Modifier

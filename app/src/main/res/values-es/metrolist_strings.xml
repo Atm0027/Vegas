@@ -725,7 +725,6 @@
     <string name="enable_zemer">Activar Zemer</string>
     <string name="enable_zemer_desc">Letras para música judía</string>
     <string name="ai_provider_inception_help">Visit https://platform.inceptionlabs.ai para claves API</string>
-    <string name="update_available_message">Vegas %s está listo para descargar.</string>
     <string name="update_action">Actualizar</string>
     <string name="playlist_edit_done">Hecho</string>
     <string name="playlist_updated">Lista actualizada</string>
@@ -848,4 +847,15 @@
     <string name="import_spotify_liked">Canciones que te gustan</string>
     <string name="import_spotify_read">Leer de Spotify</string>
     <string name="import_done_duplicates">%d ya estaban y no se han repetido.</string>
+    <string name="update_now">Actualizar ahora</string>
+    <string name="update_later">Ahora no</string>
+    <string name="update_downloading">Descargando la actualización…</string>
+    <string name="update_installing">Se ha abierto el instalador de Android. Confirma ahí para terminar.</string>
+    <string name="update_allow_install">Permite a Vegas instalar apps en la pantalla que se acaba de abrir y vuelve a pulsar Actualizar.</string>
+    <string name="update_checksum_failed">La descarga está dañada (su huella no coincide). Inténtalo más tarde.</string>
+    <string name="update_failed">No se pudo descargar la actualización: %s</string>
+    <string name="update_to_version">Actualizar a Vegas %s</string>
+    <string name="update_up_to_date">Tienes la última versión</string>
+    <string name="version_code_format">Compilación %d</string>
+    <string name="update_available_message">Vegas %s está lista para instalar.</string>
 </resources>

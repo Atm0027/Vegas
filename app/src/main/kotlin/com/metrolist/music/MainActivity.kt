@@ -140,7 +140,7 @@ import com.metrolist.music.constants.AppLanguageKey
 import com.metrolist.music.constants.CheckForUpdatesKey
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.DefaultOpenTabKey
-import com.metrolist.music.constants.DismissedKmpUpdateKey
+import com.metrolist.music.ui.component.DialogoActualizacion
 import com.metrolist.music.constants.DismissedStandaloneUpdateKey
 import com.metrolist.music.constants.DensityScaleKey
 import com.metrolist.music.constants.DisableScreenshotKey
@@ -202,7 +202,7 @@ import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.ui.theme.extractThemeColor
 import com.metrolist.music.ui.utils.appBarScrollBehavior
 import com.metrolist.music.ui.utils.resetHeightOffset
-import com.metrolist.music.utils.ReleaseInfo
+import com.metrolist.music.utils.update.VersionPublicada
 import com.metrolist.music.utils.SearchRoutes
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.Updater
@@ -227,14 +227,6 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
-
-private data class AvailableUpdate(
-    val release: ReleaseInfo,
-    val downloadUrl: String,
-    val isKmp: Boolean,
-) {
-    val dismissalKey = if (isKmp) DismissedKmpUpdateKey else DismissedStandaloneUpdateKey
-}
 
 @Suppress("DEPRECATION", "ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
 // Never a real cover color: tells "the cover had no usable color" apart from any extracted one.
@@ -493,7 +485,7 @@ class MainActivity : FragmentActivity() {
         OfflineDeleteRequests(downloadUtil)
         OfflineStartupScan(downloadUtil)
         val checkForUpdates by rememberPreference(CheckForUpdatesKey, defaultValue = true)
-        var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+        var availableUpdate by remember { mutableStateOf<VersionPublicada?>(null) }
 
         if (BuildConfig.UPDATER_AVAILABLE) {
             LaunchedEffect(checkForUpdates) {
@@ -501,55 +493,25 @@ class MainActivity : FragmentActivity() {
                     val preferences = dataStore.data.first()
                     val notificationsEnabled = preferences[UpdateNotificationsEnabledKey] ?: true
                     val (releaseInfo, hasUpdate) = Updater.checkForUpdate().getOrNull() ?: (null to false)
-                    releaseInfo?.let { onLatestVersionNameChange(it.versionName) }
+                    val update = releaseInfo?.takeIf { hasUpdate }
+                    onLatestVersionNameChange(update?.version ?: BuildConfig.BASE_VERSION_NAME)
+                    // Una versión descartada con «Ahora no» no vuelve a avisar.
+                    val pending = update?.takeUnless { it.etiqueta == preferences[DismissedStandaloneUpdateKey] }
+                    availableUpdate = pending
 
-                    val standaloneUpdate =
-                        releaseInfo
-                            ?.takeIf { hasUpdate }
-                            ?.let { release ->
-                                Updater.getDownloadUrlForCurrentVariant(release)?.let { downloadUrl ->
-                                    AvailableUpdate(release, downloadUrl, isKmp = false)
-                                }
-                            }
-                    val kmpUpdate =
-                        Updater.getLatestKmpRelease().getOrNull()?.let { release ->
-                            release.assets.firstOrNull()?.let { asset ->
-                                AvailableUpdate(release, asset.downloadUrl, isKmp = true)
-                            }
-                        }
-                    val update = kmpUpdate ?: standaloneUpdate
-                    availableUpdate = update?.takeUnless {
-                        it.release.tagName == preferences[it.dismissalKey]
-                    }
-
-                    if (update != null && notificationsEnabled) {
-                        val intent = Intent(Intent.ACTION_VIEW, update.downloadUrl.toUri())
+                    if (pending != null && notificationsEnabled) {
+                        val intent =
+                            Intent(this@MainActivity, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        val pending = PendingIntent.getActivity(this@MainActivity, 1001, intent, flags)
-                        val notificationText =
-                            if (update.isKmp) {
-                                getString(R.string.kmp_upgrade_warning)
-                            } else {
-                                update.release.versionName
-                            }
+                        val contentIntent = PendingIntent.getActivity(this@MainActivity, 1001, intent, flags)
                         val notification =
                             NotificationCompat
                                 .Builder(this@MainActivity, "updates")
                                 .setSmallIcon(R.drawable.update)
-                                .setContentTitle(
-                                    if (update.isKmp) {
-                                        getString(R.string.kmp_upgrade_title, update.release.versionName)
-                                    } else {
-                                        getString(R.string.update_available_title)
-                                    },
-                                )
-                                .setContentText(notificationText)
-                                .apply {
-                                    if (update.isKmp) {
-                                        setStyle(NotificationCompat.BigTextStyle().bigText(notificationText))
-                                    }
-                                }
-                                .setContentIntent(pending)
+                                .setContentTitle(getString(R.string.update_available_title))
+                                .setContentText(getString(R.string.update_available_message, pending.version))
+                                .setContentIntent(contentIntent)
                                 .setAutoCancel(true)
                                 .build()
 
@@ -1424,78 +1386,18 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                    run {
-                        availableUpdate?.let { update ->
-                            val dismissUpdate: () -> Unit = {
+                    availableUpdate?.let { update ->
+                        DialogoActualizacion(
+                            publicada = update,
+                            onLater = {
                                 availableUpdate = null
                                 lifecycleScope.launch {
                                     safeDataStoreEdit {
-                                        it[update.dismissalKey] = update.release.tagName
+                                        it[DismissedStandaloneUpdateKey] = update.etiqueta
                                     }
                                 }
-                            }
-                            AlertDialog(
-                                onDismissRequest = dismissUpdate,
-                                title = { Text(stringResource(R.string.update_available_title)) },
-                                text = {
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .heightIn(max = 480.dp)
-                                                .verticalScroll(rememberScrollState()),
-                                    ) {
-                                        Text(
-                                            text =
-                                                stringResource(
-                                                    if (update.isKmp) {
-                                                        R.string.kmp_upgrade_title
-                                                    } else {
-                                                        R.string.update_available_message
-                                                    },
-                                                    update.release.versionName,
-                                                ),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                        if (update.isKmp) {
-                                            Text(
-                                                text = stringResource(R.string.kmp_upgrade_warning),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.padding(top = 12.dp),
-                                            )
-                                        }
-                                        Text(
-                                            text = stringResource(R.string.changelog),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                                        )
-                                        Text(
-                                            text = update.release.description.ifBlank { stringResource(R.string.changelog_empty) },
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    }
-                                },
-                                confirmButton = {
-                                    TextButton(
-                                        onClick = {
-                                            dismissUpdate()
-                                            startActivity(Intent(Intent.ACTION_VIEW, update.downloadUrl.toUri()))
-                                        },
-                                    ) {
-                                        Text(
-                                            stringResource(
-                                                if (update.isKmp) R.string.kmp_upgrade_action else R.string.update_action,
-                                            ),
-                                        )
-                                    }
-                                },
-                                dismissButton = {
-                                    TextButton(onClick = dismissUpdate) {
-                                        Text(stringResource(R.string.kmp_upgrade_later))
-                                    }
-                                },
-                            )
-                        }
+                            },
+                        )
                     }
                 }
             }
