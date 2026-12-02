@@ -164,8 +164,13 @@ class SpotifyWebImport(private val scope: CoroutineScope, private val onBundle: 
                 lastChange = System.currentTimeMillis()
             }
             _state.value = SpotifyState.Library(0)
-            go(WEB_PLAYER)
-            scrollUntilIdle(idleMs = 10_000, maxMs = 90_000) { false }
+            // Now and then the web player shows an empty library on the first load: try once more.
+            for (attempt in 1..2) {
+                go(WEB_PLAYER)
+                scrollUntilIdle(idleMs = 10_000, maxMs = 90_000) { false }
+                if (synchronized(lock) { library.isNotEmpty() }) break
+                synchronized(lock) { lastChange = System.currentTimeMillis() }
+            }
             val found = synchronized(lock) {
                 collectingLibrary = false
                 library.values.toList()
