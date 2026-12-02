@@ -832,4 +832,19 @@
     <string name="import_copy_missing">Copiar las que faltan</string>
     <string name="import_more">Importar más</string>
     <string name="import_go_library">Hecho</string>
+    <string name="import_spotify_connect">Conectar con Spotify</string>
+    <string name="import_spotify_connect_explain">Inicias sesión en Spotify dentro de Vegas y Vegas recorre tus Me gusta y tus listas como lo harías tú en el navegador. Vegas no guarda tu contraseña.</string>
+    <string name="import_from_files">O desde archivos exportados</string>
+    <string name="import_spotify_sign_in">Inicia sesión con tu cuenta de Spotify (con correo y contraseña es lo más fiable).</string>
+    <string name="import_spotify_reading_library">Leyendo tu biblioteca… %d listas</string>
+    <string name="import_spotify_reading_list">Leyendo «%1$s» (%2$d de %3$d)</string>
+    <string name="import_spotify_songs_of">%1$d de %2$d canciones</string>
+    <string name="import_spotify_reading_explain">Vegas va bajando por la página como lo harías tú; las listas largas tardan un poco.</string>
+    <string name="import_spotify_retry">Reintentar</string>
+    <string name="import_spotify_pick">¿Qué quieres traer?</string>
+    <string name="import_spotify_all">Todo</string>
+    <string name="import_spotify_none">Nada</string>
+    <string name="import_spotify_sign_out">Cerrar sesión de Spotify</string>
+    <string name="import_spotify_liked">Canciones que te gustan</string>
+    <string name="import_spotify_read">Leer de Spotify</string>
 </resources>

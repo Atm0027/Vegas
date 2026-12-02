@@ -15,6 +15,8 @@ import com.metrolist.music.R
 import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.importer.AndroidImporter
 import com.metrolist.music.importer.ImportReport
+import com.metrolist.music.importer.SpotifyWebImport
+import dev.alextorres.vegas.importer.ImportBundle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.alextorres.vegas.importer.CollectionKind
@@ -35,6 +37,9 @@ import javax.inject.Inject
 
 sealed interface ImportPhase {
     data class Pick(val error: String? = null, val loading: Boolean = false) : ImportPhase
+
+    /** Reading the library straight from Spotify's web player. */
+    data object Spotify : ImportPhase
 
     /** [existing] = indexes of collections whose name matches one of the user's playlists. */
     data class Choose(val session: ImportSession, val existing: Set<Int>) : ImportPhase
@@ -73,6 +78,12 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    val spotify = SpotifyWebImport(viewModelScope) { bundle -> open(Result.success(bundle)) }
+
+    fun connectSpotify() {
+        _phase.value = ImportPhase.Spotify
+    }
+
     fun load(uris: List<Uri>) {
         if (uris.isEmpty()) return
         _phase.value = ImportPhase.Pick(loading = true)
@@ -83,9 +94,16 @@ class ImportViewModel @Inject constructor(
                     val files = uris.map { uri ->
                         ImportFile(displayName(uri)) { resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString()) }
                     }
-                    ImportSession(ImportReader.read(files), MatchCache(cacheFile))
+                    ImportReader.read(files)
                 }
             }
+            open(result)
+        }
+    }
+
+    private fun open(bundle: Result<ImportBundle>) {
+        viewModelScope.launch {
+            val result = bundle.map { ImportSession(it, MatchCache(cacheFile)) }
             result.fold(
                 onSuccess = { session ->
                     val bundle = session.state.value.bundle
@@ -145,5 +163,9 @@ class ImportViewModel @Inject constructor(
     fun reset() {
         job?.cancel()
         _phase.value = ImportPhase.Pick()
+    }
+
+    override fun onCleared() {
+        spotify.detach()
     }
 }

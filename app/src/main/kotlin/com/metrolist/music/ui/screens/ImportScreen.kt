@@ -73,11 +73,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import kotlinx.coroutines.launch
 import coil3.compose.AsyncImage
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.R
 import com.metrolist.music.importer.AndroidImporter
 import com.metrolist.music.importer.ImportReport
+import com.metrolist.music.importer.SpotifyState
 import com.metrolist.music.utils.makeTimeString
 import com.metrolist.music.viewmodels.ImportPhase
 import com.metrolist.music.viewmodels.ImportViewModel
@@ -86,6 +88,7 @@ import dev.alextorres.vegas.importer.CollectionKind
 import dev.alextorres.vegas.importer.ImportSession
 import dev.alextorres.vegas.importer.ItemStatus
 import dev.alextorres.vegas.importer.SearchKind
+import dev.alextorres.vegas.importer.SpotifyPlaylistRef
 import dev.alextorres.vegas.importer.TrackItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,6 +107,7 @@ fun ImportScreen(navController: NavController, viewModel: ImportViewModel = hilt
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             when (val p = phase) {
                 is ImportPhase.Pick -> PickFiles(p, viewModel)
+                ImportPhase.Spotify -> SpotifyConnect(viewModel)
                 is ImportPhase.Choose -> ChooseCollections(p, viewModel)
                 is ImportPhase.Matching -> Matching(p.session, viewModel)
                 is ImportPhase.Review -> Review(p.session, viewModel)
@@ -122,12 +126,15 @@ private fun PickFiles(p: ImportPhase.Pick, viewModel: ImportViewModel) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> viewModel.load(uris) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.import_intro))
-        Text(stringResource(R.string.import_how_spotify), style = MaterialTheme.typography.titleMedium)
+        Button(onClick = viewModel::connectSpotify, enabled = !p.loading) { Text(stringResource(R.string.import_spotify_connect)) }
+        Text(stringResource(R.string.import_spotify_connect_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text(stringResource(R.string.import_from_files), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.import_how_exportify))
         Text(stringResource(R.string.import_how_data))
         Text(stringResource(R.string.import_how_other), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(enabled = !p.loading, onClick = {
+            OutlinedButton(enabled = !p.loading, onClick = {
                 launcher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain", "application/zip", "application/json", "application/octet-stream"))
             }) { Text(stringResource(R.string.import_choose_files)) }
             if (p.loading) CircularProgressIndicator(Modifier.padding(start = 12.dp).size(24.dp))
@@ -345,4 +352,88 @@ private fun ColumnScope.Done(report: ImportReport?, error: String?, viewModel: I
         OutlinedButton(onClick = viewModel::reset) { Text(stringResource(R.string.import_more)) }
         Button(onClick = onLibrary) { Text(stringResource(R.string.import_go_library)) }
     }
+}
+
+@Composable
+private fun ColumnScope.SpotifyConnect(viewModel: ImportViewModel) {
+    val spotify = viewModel.spotify
+    val state by spotify.state.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { spotify.detach() } }
+
+    when (val st = state) {
+        SpotifyState.SignIn -> Text(stringResource(R.string.import_spotify_sign_in), modifier = Modifier.padding(vertical = 8.dp))
+        is SpotifyState.Library -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(stringResource(R.string.import_spotify_reading_library, st.found), modifier = Modifier.padding(start = 12.dp))
+        }
+        is SpotifyState.Reading -> Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.import_spotify_reading_list, st.name, st.index, st.of), style = MaterialTheme.typography.titleSmall)
+            val expected = st.expected
+            if (expected != null && expected > 0) {
+                LinearProgressIndicator(progress = { (st.songs.toFloat() / expected).coerceAtMost(1f) }, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.import_spotify_songs_of, st.songs, expected), style = MaterialTheme.typography.bodySmall)
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(pluralStringResource(R.plurals.n_song, st.songs, st.songs), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(stringResource(R.string.import_spotify_reading_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        is SpotifyState.Pick -> SpotifyPick(st.playlists, onRead = spotify::read, onSignOut = { scope.launch { spotify.signOut() } })
+        is SpotifyState.Failed -> Column(Modifier.padding(vertical = 8.dp)) {
+            Text(st.message, color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = spotify::backToPick) { Text(stringResource(R.string.import_spotify_retry)) }
+        }
+    }
+    // The web player itself; Vegas only reads what it loads. Large while signing in, small afterwards.
+    val webModifier = if (state is SpotifyState.SignIn) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().height(140.dp)
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = webModifier.clip(RoundedCornerShape(8.dp)),
+        factory = { ctx -> android.webkit.WebView(ctx).also { spotify.attach(it) } },
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+        OutlinedButton(onClick = viewModel::reset) { Text(stringResource(android.R.string.cancel)) }
+    }
+}
+
+@Composable
+private fun ColumnScope.SpotifyPick(
+    playlists: List<SpotifyPlaylistRef>,
+    onRead: (Boolean, List<SpotifyPlaylistRef>) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    var liked by remember { mutableStateOf(true) }
+    var chosen by remember(playlists) { mutableStateOf(playlists.map { it.id }.toSet()) }
+    Text(stringResource(R.string.import_spotify_pick), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { chosen = playlists.map { it.id }.toSet(); liked = true }) { Text(stringResource(R.string.import_spotify_all)) }
+        TextButton(onClick = { chosen = emptySet(); liked = false }) { Text(stringResource(R.string.import_spotify_none)) }
+        TextButton(onClick = onSignOut) { Text(stringResource(R.string.import_spotify_sign_out)) }
+    }
+    LazyColumn(Modifier.weight(1f)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { liked = !liked }.padding(vertical = 6.dp)) {
+                Checkbox(liked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
+                Text(stringResource(R.string.import_spotify_liked), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        items(playlists, key = { it.id }) { p ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { chosen = if (p.id in chosen) chosen - p.id else chosen + p.id }.padding(vertical = 6.dp),
+            ) {
+                Checkbox(p.id in chosen, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val detail = listOfNotNull(p.owner, p.trackCount?.let { pluralStringResource(R.plurals.n_song, it, it) }).joinToString(" · ")
+                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    Button(
+        enabled = liked || chosen.isNotEmpty(),
+        onClick = { onRead(liked, playlists.filter { it.id in chosen }) },
+        modifier = Modifier.padding(vertical = 8.dp),
+    ) { Text(stringResource(R.string.import_spotify_read)) }
 }

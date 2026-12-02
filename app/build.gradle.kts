@@ -224,6 +224,7 @@ dependencies {
     implementation(libs.coroutines.guava)
 
     implementation(libs.activity)
+    implementation(libs.androidx.webkit)
     implementation(libs.hilt.navigation)
     implementation(libs.datastore)
 
