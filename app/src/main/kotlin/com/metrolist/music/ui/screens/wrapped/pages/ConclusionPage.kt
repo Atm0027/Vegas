@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.R
+import com.metrolist.music.ui.screens.wrapped.LocalWrappedManager
 import com.metrolist.music.ui.screens.wrapped.components.AnimatedBackground
 import com.metrolist.music.ui.screens.wrapped.components.ShapeType
 
@@ -52,7 +53,7 @@ fun ConclusionPage(onClose: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.wrapped_special_thanks),
+                text = stringResource(R.string.wrapped_see_you, LocalWrappedManager.current.year + 1),
                 style = TextStyle(
                     fontSize = 16.sp,
                     color = Color.Gray

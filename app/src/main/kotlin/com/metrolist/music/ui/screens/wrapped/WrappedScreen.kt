@@ -207,6 +207,7 @@ fun WrappedScreenContent() {
 
     LaunchedEffect(pagerState, state.trackMap) {
         if (state.trackMap.isEmpty()) return@LaunchedEffect
+        audioService.preload(state.trackMap.values)
 
         snapshotFlow { pagerState.currentPage }.distinctUntilChanged().collect { page ->
             val screen = screens.getOrNull(page)

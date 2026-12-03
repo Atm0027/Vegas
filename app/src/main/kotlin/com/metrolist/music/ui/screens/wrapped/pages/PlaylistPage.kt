@@ -37,6 +37,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.R
+import com.metrolist.music.ui.screens.wrapped.WrappedCover
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
 import com.metrolist.music.ui.screens.wrapped.LocalWrappedManager
 import com.metrolist.music.ui.screens.wrapped.PlaylistCreationState
 import com.metrolist.music.ui.screens.wrapped.components.AnimatedBackground
@@ -52,13 +55,9 @@ fun PlaylistPage() {
     val state by manager.state.collectAsStateWithLifecycle()
     val playlistCreationState = state.playlistCreationState
 
-    val (playlistImageRes, playlistImageName) = remember {
-        if (Random.nextBoolean()) {
-            Pair(R.drawable.wrapped_playlistv1, "wrapped_playlistv1")
-        } else {
-            Pair(R.drawable.wrapped_playlistv2, "wrapped_playlistv2")
-        }
-    }
+    val context = LocalContext.current
+    val darkCover = remember { Random.nextBoolean() }
+    val cover = remember(darkCover) { WrappedCover.render(context, manager.year, darkCover).asImageBitmap() }
 
     var startAnimation by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -93,7 +92,7 @@ fun PlaylistPage() {
             )
             Spacer(modifier = Modifier.height(32.dp))
             Image(
-                painter = painterResource(id = playlistImageRes),
+                bitmap = cover,
                 contentDescription = stringResource(R.string.album_cover_desc),
                 modifier = Modifier
                     .size(256.dp)
@@ -112,7 +111,7 @@ fun PlaylistPage() {
             Button(
                 onClick = {
                     if (playlistCreationState == PlaylistCreationState.Idle) {
-                        manager.createPlaylist(playlistImageName)
+                        manager.createPlaylist(darkCover)
                     }
                 },
                 shape = CircleShape,
