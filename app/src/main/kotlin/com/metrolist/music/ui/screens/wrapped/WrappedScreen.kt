@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.music.LocalNavController
+import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
 import com.metrolist.music.ui.screens.wrapped.pages.ConclusionPage
 import com.metrolist.music.ui.screens.wrapped.pages.PlaylistPage
@@ -140,6 +141,13 @@ fun WrappedScreenContent() {
     val manager = LocalWrappedManager.current
     val audioService = remember { WrappedAudioService(view.context) }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val playerConnection = LocalPlayerConnection.current
+
+    // El Wrapped pone su propia música: lo que sonaba en Vegas se pausa al entrar.
+    LaunchedEffect(Unit) {
+        playerConnection?.pause()
+    }
 
     DisposableEffect(Unit) {
         val window = (view.context as android.app.Activity).window
