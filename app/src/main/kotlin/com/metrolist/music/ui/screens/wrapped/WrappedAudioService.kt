@@ -69,8 +69,17 @@ class WrappedAudioService(
 
     fun toggleMute() {
         _isMuted.value = !_isMuted.value
-        current?.volume = targetVolume
         fadingOut?.volume = 0f
+        val player = current ?: return
+        val from = player.volume
+        val to = targetVolume
+        scope.launch {
+            val steps = (MUTE_FADE_MS / STEP_MS).toInt()
+            for (step in 1..steps) {
+                player.volume = from + (to - from) * step / steps
+                delay(STEP_MS)
+            }
+        }
     }
 
     /** Resuelve por adelantado las canciones del Wrapped para que los cambios no esperen a la red. */
@@ -107,10 +116,14 @@ class WrappedAudioService(
                     setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(mediaId).build())
                     volume = 0f
                     prepare()
-                    seekTo(if (songId != null) START_POSITION_MS else 0L)
                 }
                 current = next
                 withTimeoutOrNull(READY_TIMEOUT_MS) { next.awaitReady() }
+                if (songId != null) {
+                    // Entra por la parte con fuerza (cerca del estribillo), no por el principio.
+                    next.seekTo(startPositionFor(next.duration))
+                    withTimeoutOrNull(READY_TIMEOUT_MS) { next.awaitReady() }
+                }
                 if (!paused) next.play()
                 crossfade(from = fadingOut, to = next)
             } catch (e: Exception) {
@@ -209,24 +222,45 @@ class WrappedAudioService(
         fadingOut?.play()
     }
 
+    /** Apaga la música con un fundido corto y libera los reproductores. */
     fun release() {
         playbackJob?.cancel()
-        current?.release()
-        fadingOut?.release()
+        val players = listOfNotNull(current, fadingOut)
         current = null
         fadingOut = null
-        Timber.tag("WrappedAudioService").d("Player released.")
+        val startVolumes = players.map { it.volume }
+        scope.launch {
+            val steps = (CLOSE_FADE_MS / STEP_MS).toInt()
+            for (step in 1..steps) {
+                players.forEachIndexed { i, p -> p.volume = startVolumes[i] * (1f - step.toFloat() / steps) }
+                delay(STEP_MS)
+            }
+        }.invokeOnCompletion {
+            players.forEach { it.release() }
+            Timber.tag("WrappedAudioService").d("Player released.")
+        }
     }
 
     companion object {
         private const val FALLBACK_ID = "fallback"
-        private const val START_POSITION_MS = 30_000L
         private const val READY_TIMEOUT_MS = 8_000L
-        const val CROSSFADE_MS = 1_800L
+        const val CROSSFADE_MS = 2_500L
+        private const val MUTE_FADE_MS = 300L
+        private const val CLOSE_FADE_MS = 700L
         private const val STEP_MS = 40L
 
         /** Direcciones ya resueltas, compartidas con la precarga de Inicio. */
         private val uriCache = ConcurrentHashMap<String, Uri>()
+
+        /**
+         * Dónde empezar una canción de [durationMs]: hacia el 35 %, donde suele estar el estribillo,
+         * sin bajar de 30 s ni quedarse a menos de 45 s del final. Sin duración conocida, 30 s.
+         */
+        fun startPositionFor(durationMs: Long): Long {
+            if (durationMs <= 0L) return 30_000L
+            val latest = (durationMs - 45_000L).coerceAtLeast(0L)
+            return (durationMs * 35 / 100).coerceIn(minOf(30_000L, latest), latest)
+        }
 
         /**
          * Volúmenes (sale, entra) en el punto [progress] (0..1) de un fundido de potencia constante,

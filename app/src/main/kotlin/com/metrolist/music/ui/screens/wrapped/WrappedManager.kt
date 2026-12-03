@@ -117,9 +117,10 @@ class WrappedManager(
 
             // Music Part: Top 1 song
             val topSong = topSongs.first()
-            playlistMap[WrappedScreenType.TotalSongs] = topSong.id
+            // Las canciones distintas siguen con la de la intro; la revelación suena con tu n.º 1 y el top 5 con tu n.º 2.
+            playlistMap[WrappedScreenType.TotalSongs] = introSong
             playlistMap[WrappedScreenType.TopSongReveal] = topSong.id
-            playlistMap[WrappedScreenType.Top5Songs] = topSong.id
+            playlistMap[WrappedScreenType.Top5Songs] = topSongs.getOrNull(1)?.id ?: topSong.id
 
             // Album Part: Random song from top album
             val topAlbum = _state.value.topAlbum
@@ -162,10 +163,12 @@ class WrappedManager(
             // End Part
             val endSongPool = topSongs.drop(2).take(3)
             val endSong = endSongPool.randomOrNull()?.id ?: topSong.id
-            playlistMap[WrappedScreenType.TopDay] = introSong
-            playlistMap[WrappedScreenType.Clock] = introSong
-            playlistMap[WrappedScreenType.Months] = endSong
-            playlistMap[WrappedScreenType.Streak] = endSong
+            // Cada pantalla de hábitos suena con la canción que más pusiste en ese momento.
+            val insights = _state.value.insights
+            playlistMap[WrappedScreenType.TopDay] = insights.topDaySong ?: introSong
+            playlistMap[WrappedScreenType.Clock] = insights.topDayPartSong ?: introSong
+            playlistMap[WrappedScreenType.Months] = insights.topMonthSong ?: endSong
+            playlistMap[WrappedScreenType.Streak] = insights.streakSong ?: endSong
             playlistMap[WrappedScreenType.Playlist] = endSong
             playlistMap[WrappedScreenType.Summary] = topSong.id
             playlistMap[WrappedScreenType.Conclusion] = topSong.id
@@ -190,7 +193,7 @@ class WrappedManager(
             val totalPlayTimeMsDeferred = async { databaseDao.getTotalPlayTimeInRange(fromTimestamp, toTimestamp).first() ?: 0L }
             val insightsDeferred = async {
                 WrappedInsights.from(
-                    databaseDao.eventsInRange(fromTimestamp, toTimestamp).map { it.timestamp to it.playTime }
+                    databaseDao.eventsInRange(fromTimestamp, toTimestamp).map { WrappedPlay(it.songId, it.timestamp, it.playTime) }
                 )
             }
 
