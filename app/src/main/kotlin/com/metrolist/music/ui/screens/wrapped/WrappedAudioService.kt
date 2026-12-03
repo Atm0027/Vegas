@@ -93,42 +93,74 @@ class WrappedAudioService(
         getSongUri(songId)
     }
 
+    /** Una canción cargándose (o ya lista, en su punto de entrada y en silencio) para una pantalla. */
+    private class Prepared(val player: ExoPlayer, val ready: Job)
+
+    /** Canciones preparadas de antemano para las pantallas vecinas, por id. */
+    private val prepared = mutableMapOf<String, Prepared>()
+    private var currentId: String? = null
+
+    private fun startPreparing(songId: String?): Prepared {
+        val mediaId = songId ?: FALLBACK_ID
+        val player = newPlayer().apply { volume = 0f }
+        val ready = scope.launch {
+            try {
+                val uri = getSongUri(songId)
+                player.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(mediaId).build())
+                player.prepare()
+                withTimeoutOrNull(READY_TIMEOUT_MS) { player.awaitReady() }
+                if (songId != null) {
+                    // Entra por la parte con fuerza (cerca del estribillo), no por el principio.
+                    player.seekTo(startPositionFor(player.duration))
+                    withTimeoutOrNull(READY_TIMEOUT_MS) { player.awaitReady() }
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Timber.tag("WrappedAudioService").e(e, "Error preparing $mediaId")
+            }
+        }
+        return Prepared(player, ready)
+    }
+
+    /**
+     * Deja cargadas en silencio las canciones de las pantallas vecinas para que, al llegar,
+     * suenen al instante. Lo preparado que ya no es vecino se suelta.
+     */
+    fun prefetch(songIds: Collection<String?>) {
+        val wanted = songIds.map { it ?: FALLBACK_ID }.toSet()
+        prepared.keys.filter { it !in wanted }.forEach { key ->
+            prepared.remove(key)?.let { it.ready.cancel(); it.player.release() }
+        }
+        songIds.distinct().forEach { id ->
+            val key = id ?: FALLBACK_ID
+            if (key != currentId && key !in prepared) prepared[key] = startPreparing(id)
+        }
+    }
+
     fun playTrack(songId: String?) {
         val mediaId = songId ?: FALLBACK_ID
         val playing = current
-        if (playing?.currentMediaItem?.mediaId == mediaId) {
+        if (currentId == mediaId && playing != null) {
             if (!paused && !playing.isPlaying) playing.play()
             return
         }
         playbackJob?.cancel()
 
-        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            // Un cambio rápido de pantalla deja dos reproductores: se apaga el que más suena y el otro se quita.
-            val candidates = listOfNotNull(fadingOut, current)
-            val keep = candidates.maxByOrNull { if (it.isPlaying) it.volume else -1f }
-            candidates.filter { it !== keep }.forEach { it.release() }
-            fadingOut = keep
-            current = null
+        // Un cambio rápido de pantalla deja dos reproductores: se apaga el que más suena y el otro se quita.
+        val candidates = listOfNotNull(fadingOut, current)
+        val keep = candidates.maxByOrNull { if (it.isPlaying) it.volume else -1f }
+        candidates.filter { it !== keep }.forEach { it.release() }
+        fadingOut = keep
 
+        val next = prepared.remove(mediaId) ?: startPreparing(songId)
+        current = next.player
+        currentId = mediaId
+
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
-                val uri = getSongUri(songId)
-                val next = newPlayer().apply {
-                    setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(mediaId).build())
-                    volume = 0f
-                    prepare()
-                }
-                current = next
-                withTimeoutOrNull(READY_TIMEOUT_MS) { next.awaitReady() }
-                if (songId != null) {
-                    // Entra por la parte con fuerza (cerca del estribillo), no por el principio.
-                    next.seekTo(startPositionFor(next.duration))
-                    withTimeoutOrNull(READY_TIMEOUT_MS) { next.awaitReady() }
-                }
-                if (!paused) next.play()
-                crossfade(from = fadingOut, to = next)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                Timber.tag("WrappedAudioService").e(e, "Error during playback preparation")
+                withTimeoutOrNull(READY_TIMEOUT_MS * 2) { next.ready.join() }
+                if (!paused) next.player.play()
+                crossfade(from = fadingOut, to = next.player)
             } finally {
                 // Si otra pantalla tomó el relevo, ella decide qué hacer con lo que suena.
                 if (playbackJob === coroutineContext[Job]) {
@@ -225,8 +257,11 @@ class WrappedAudioService(
     /** Apaga la música con un fundido corto y libera los reproductores. */
     fun release() {
         playbackJob?.cancel()
+        prepared.values.forEach { it.ready.cancel(); it.player.release() }
+        prepared.clear()
         val players = listOfNotNull(current, fadingOut)
         current = null
+        currentId = null
         fadingOut = null
         val startVolumes = players.map { it.volume }
         scope.launch {
@@ -244,7 +279,7 @@ class WrappedAudioService(
     companion object {
         private const val FALLBACK_ID = "fallback"
         private const val READY_TIMEOUT_MS = 8_000L
-        const val CROSSFADE_MS = 2_500L
+        const val CROSSFADE_MS = 1_500L
         private const val MUTE_FADE_MS = 300L
         private const val CLOSE_FADE_MS = 700L
         private const val STEP_MS = 40L

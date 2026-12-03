@@ -209,9 +209,14 @@ fun WrappedScreenContent() {
         if (state.trackMap.isEmpty()) return@LaunchedEffect
         audioService.preload(state.trackMap.values)
 
-        snapshotFlow { pagerState.currentPage }.distinctUntilChanged().collect { page ->
+        snapshotFlow { pagerState.targetPage }.distinctUntilChanged().collect { page ->
             val screen = screens.getOrNull(page)
             audioService.playTrack(state.trackMap[screen])
+            // Deja listas las canciones de la pantalla anterior y la siguiente para que entren a tiempo.
+            audioService.prefetch(
+                listOfNotNull(screens.getOrNull(page + 1), screens.getOrNull(page - 1))
+                    .map { state.trackMap[it] }
+            )
         }
     }
 
