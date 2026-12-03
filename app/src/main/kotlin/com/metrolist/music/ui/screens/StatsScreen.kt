@@ -757,6 +757,14 @@ fun StatsScreen(
                 }
             } else if (!isSearching) {
                 androidx.compose.material3.IconButton(
+                    onClick = { navController.navigate("wrapped") },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.trending_up),
+                        contentDescription = stringResource(R.string.wrapped_open),
+                    )
+                }
+                androidx.compose.material3.IconButton(
                     onClick = { isSearching = true },
                 ) {
                     Icon(

@@ -170,7 +170,7 @@
     <string name="playlist_position_beginning_desc">Newly added songs appear before existing songs</string>
     <string name="playlist_position_end">End of playlist</string>
     <string name="playlist_position_end_desc">Newly added songs appear after existing songs</string>
-    <string name="show_wrapped_card">Show Wrapped card</string>
+    <string name="show_wrapped_card">Always show Wrapped card</string>
     <string name="skip_silence_desc">Fast-forward through silent parts of songs</string>
     <string name="skip_silence_instant">Instantly skip silence</string>
     <string name="skip_silence_instant_desc">Jump ahead during silent moments instead of speeding up playback</string>
@@ -466,13 +466,12 @@
     <string name="wrapped_intro_subtitle">it\'s time to see what you\'ve been listening to all this year…</string>
     <string name="wrapped_intro_button">let\'s go!</string>
     <string name="wrapped_logo_content_description">Vegas Logo</string>
-    <string name="wrapped_year">2025</string>
     <string name="wrapped_ready_title">YOUR WRAPPED IS READY!</string>
     <string name="wrapped_ready_subtitle">Time to see what you loved all this year…</string>
     <string name="wrapped_thank_you">Thank you for listening!</string>
     <string name="wrapped_special_thanks">Special thanks to MO Agamy for creating Metrolist</string>
     <string name="wrapped_close">Close Wrapped</string>
-    <string name="wrapped_playlist_title">Your %s Wrapped</string>
+    <string name="wrapped_playlist_title">Vegas Wrapped %s</string>
     <string name="wrapped_create_playlist">Create playlist</string>
     <string name="wrapped_playlist_saved">Playlist saved</string>
 
@@ -973,4 +972,29 @@
     <string name="update_to_version">Update to Vegas %s</string>
     <string name="update_up_to_date">You have the latest version</string>
     <string name="version_code_format">Build %d</string>
+    <string name="wrapped_top_song_minutes_and_plays">%1$d minutes, %2$d plays</string>
+    <string name="wrapped_top_day_title">Your biggest listening day</string>
+    <string name="wrapped_top_day_minutes">minutes of music in a single day</string>
+    <string name="wrapped_clock_title">Your music clock</string>
+    <string name="wrapped_daypart_early">Early hours (0–6)</string>
+    <string name="wrapped_daypart_morning">Morning (6–12)</string>
+    <string name="wrapped_daypart_afternoon">Afternoon (12–20)</string>
+    <string name="wrapped_daypart_night">Night (20–24)</string>
+    <string name="wrapped_clock_verdict_early">You are a night owl: when everyone sleeps, you press play</string>
+    <string name="wrapped_clock_verdict_morning">You are a morning person: music wakes you up</string>
+    <string name="wrapped_clock_verdict_afternoon">You are an afternoon listener: your soundtrack starts after lunch</string>
+    <string name="wrapped_clock_verdict_night">You are a night listener: your music shines after sunset</string>
+    <string name="wrapped_months_title">Your year, month by month</string>
+    <string name="wrapped_top_month">%1$s was your month: %2$d minutes</string>
+    <string name="wrapped_streak_title">Your longest streak</string>
+    <string name="wrapped_streak_days">days in a row with music</string>
+    <string name="wrapped_active_days">You played music on %d days this year</string>
+    <string name="wrapped_summary_title">Vegas Wrapped %d</string>
+    <string name="wrapped_summary_top_artists">Top artists</string>
+    <string name="wrapped_summary_top_songs">Top songs</string>
+    <string name="wrapped_summary_minutes">Minutes listened</string>
+    <string name="wrapped_share">Share</string>
+    <string name="wrapped_share_chooser">Share your Wrapped</string>
+    <string name="wrapped_mute">Mute</string>
+    <string name="wrapped_open">Open Wrapped</string>
 </resources>

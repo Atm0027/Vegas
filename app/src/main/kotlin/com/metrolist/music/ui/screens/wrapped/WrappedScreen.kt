@@ -43,6 +43,11 @@ import com.metrolist.music.LocalNavController
 import com.metrolist.music.R
 import com.metrolist.music.ui.screens.wrapped.pages.ConclusionPage
 import com.metrolist.music.ui.screens.wrapped.pages.PlaylistPage
+import com.metrolist.music.ui.screens.wrapped.pages.WrappedClockScreen
+import com.metrolist.music.ui.screens.wrapped.pages.WrappedMonthsScreen
+import com.metrolist.music.ui.screens.wrapped.pages.WrappedStreakScreen
+import com.metrolist.music.ui.screens.wrapped.pages.WrappedSummaryPage
+import com.metrolist.music.ui.screens.wrapped.pages.WrappedTopDayScreen
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedIntro
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedMinutesScreen
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedMinutesTease
@@ -83,7 +88,17 @@ sealed class WrappedScreenType {
 
     object Top5Artists : WrappedScreenType()
 
+    object TopDay : WrappedScreenType()
+
+    object Clock : WrappedScreenType()
+
+    object Months : WrappedScreenType()
+
+    object Streak : WrappedScreenType()
+
     object Playlist : WrappedScreenType()
+
+    object Summary : WrappedScreenType()
 
     object Conclusion : WrappedScreenType()
 }
@@ -169,7 +184,12 @@ fun WrappedScreenContent() {
                 WrappedScreenType.TotalArtists,
                 WrappedScreenType.TopArtistReveal,
                 WrappedScreenType.Top5Artists,
+                WrappedScreenType.TopDay,
+                WrappedScreenType.Clock,
+                WrappedScreenType.Months,
+                WrappedScreenType.Streak,
                 WrappedScreenType.Playlist,
+                WrappedScreenType.Summary,
                 WrappedScreenType.Conclusion,
             )
         }
@@ -206,7 +226,7 @@ fun WrappedScreenContent() {
                 actions = {
                     IconButton(onClick = { audioService.toggleMute() }) {
                         val icon = if (isMuted) R.drawable.volume_off else R.drawable.volume_up
-                        Icon(painterResource(icon), "Mute", tint = Color.White)
+                        Icon(painterResource(icon), stringResource(R.string.wrapped_mute), tint = Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -305,8 +325,40 @@ fun WrappedScreenContent() {
                     )
                 }
 
+                is WrappedScreenType.TopDay -> {
+                    WrappedTopDayScreen(
+                        insights = state.insights,
+                        isVisible = pagerState.currentPage == screens.indexOf(WrappedScreenType.TopDay),
+                    )
+                }
+
+                is WrappedScreenType.Clock -> {
+                    WrappedClockScreen(
+                        insights = state.insights,
+                        isVisible = pagerState.currentPage == screens.indexOf(WrappedScreenType.Clock),
+                    )
+                }
+
+                is WrappedScreenType.Months -> {
+                    WrappedMonthsScreen(
+                        insights = state.insights,
+                        isVisible = pagerState.currentPage == screens.indexOf(WrappedScreenType.Months),
+                    )
+                }
+
+                is WrappedScreenType.Streak -> {
+                    WrappedStreakScreen(
+                        insights = state.insights,
+                        isVisible = pagerState.currentPage == screens.indexOf(WrappedScreenType.Streak),
+                    )
+                }
+
                 is WrappedScreenType.Playlist -> {
                     PlaylistPage()
+                }
+
+                is WrappedScreenType.Summary -> {
+                    WrappedSummaryPage()
                 }
 
                 is WrappedScreenType.Conclusion -> {

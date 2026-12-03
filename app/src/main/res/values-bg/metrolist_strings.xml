@@ -540,7 +540,6 @@
     <string name="column_label">Колона %d</string>
     <string name="crossfade_gapless_desc">Изключване на кръстосаното преливане за албуми без паузи</string>
     <string name="wrapped_logo_content_description">Vegas Лого</string>
-    <string name="wrapped_year">2025</string>
     <string name="wrapped_close">Затвори Wrapped</string>
     <string name="wrapped_playlist_title">Вашият %s Wrapped</string>
     <string name="wrapped_create_playlist">Създай плейлист</string>

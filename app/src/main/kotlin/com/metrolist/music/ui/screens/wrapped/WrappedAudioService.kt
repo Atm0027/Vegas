@@ -81,7 +81,7 @@ class WrappedAudioService(
             try {
                 prepareTrack(songId)
                 withContext(Dispatchers.Main) {
-                    if (songId != null && songId != "2-p9DM2Xvsc") {
+                    if (songId != null) {
                         player?.seekTo(30_000)
                     } else {
                         player?.seekTo(0)

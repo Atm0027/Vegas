@@ -20,6 +20,7 @@ data class WrappedState(
     val uniqueSongCount: Int = 0,
     val uniqueArtistCount: Int = 0,
     val totalAlbums: Int = 0,
+    val insights: WrappedInsights = WrappedInsights(),
     val isDataReady: Boolean = false,
     val trackMap: Map<WrappedScreenType, String?> = emptyMap(),
     val playlistCreationState: PlaylistCreationState = PlaylistCreationState.Idle

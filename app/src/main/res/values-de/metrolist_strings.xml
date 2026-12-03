@@ -233,7 +233,6 @@
     <string name="failed_to_parse_proxy">Die Proxy-URL konnte nicht analysiert werden.</string>
     <string name="wrapped_top_song_album_art_content_description">Albumcover</string>
     <string name="wrapped_logo_content_description">Vegas Logo</string>
-    <string name="wrapped_year">2025</string>
     <string name="wrapped_top_artist_image_content_description">Bild des Top-Künstlers</string>
     <string name="wavy">Wellig</string>
     <string name="pause_music_when_media_is_muted">Musik pausieren, wenn Medien stumm geschaltet sind</string>
