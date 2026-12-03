@@ -44,6 +44,11 @@ class WrappedManager(
     private val databaseDao: DatabaseDao,
     private val context: Context
 ) {
+    /** Año que resume este Wrapped (se fija al crearlo). */
+    val year: Int = WrappedPeriod.currentYear
+    private val fromTimestamp = WrappedPeriod.from(year)
+    private val toTimestamp = WrappedPeriod.to(year)
+
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private val _state = MutableStateFlow(WrappedState())
@@ -56,8 +61,6 @@ class WrappedManager(
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val fromTimestamp = LocalDateTime.of(WrappedConstants.YEAR, 1, 1, 0, 0, 0)
-                    val toTimestamp = LocalDateTime.of(WrappedConstants.YEAR, 12, 31, 23, 59, 59)
                     val allSongs = databaseDao.mostPlayedSongsStats(fromTimestamp, toTimeStamp = toTimestamp, limit = -1).first()
 
                     val playlistId = UUID.randomUUID().toString()
@@ -71,7 +74,7 @@ class WrappedManager(
 
                     val newPlaylist = PlaylistEntity(
                         id = playlistId,
-                        name = WrappedConstants.PLAYLIST_NAME,
+                        name = WrappedPeriod.playlistName(year),
                         thumbnailUrl = file.toURI().toString(),
                         bookmarkedAt = LocalDateTime.now(),
                         isEditable = true
@@ -132,9 +135,6 @@ class WrappedManager(
 
             // Artist Part: Top artist's song with specific rule
             val topArtist = topArtists.firstOrNull()
-            val fromTimestamp = LocalDateTime.of(WrappedConstants.YEAR, 1, 1, 0, 0, 0)
-            val toTimestamp = LocalDateTime.of(WrappedConstants.YEAR, 12, 31, 23, 59, 59)
-
             val artistSong = topArtist?.let { artist ->
                 val artistTopSongs = databaseDao.artistSongs(
                     artistId = artist.id,
@@ -164,8 +164,13 @@ class WrappedManager(
             // End Part
             val endSongPool = topSongs.drop(2).take(3)
             val endSong = endSongPool.randomOrNull()?.id ?: topSong.id
+            playlistMap[WrappedScreenType.TopDay] = introSong
+            playlistMap[WrappedScreenType.Clock] = introSong
+            playlistMap[WrappedScreenType.Months] = endSong
+            playlistMap[WrappedScreenType.Streak] = endSong
             playlistMap[WrappedScreenType.Playlist] = endSong
-            playlistMap[WrappedScreenType.Conclusion] = "2-p9DM2Xvsc"
+            playlistMap[WrappedScreenType.Summary] = topSong.id
+            playlistMap[WrappedScreenType.Conclusion] = topSong.id
 
             Timber.tag("WrappedManager").d("Generated Playlist Map: $playlistMap")
             _state.update { it.copy(trackMap = playlistMap) }
@@ -176,9 +181,6 @@ class WrappedManager(
         if (_state.value.isDataReady) return
         Timber.tag("WrappedManager").d("Starting Wrapped data preparation")
 
-        val fromTimestamp = LocalDateTime.of(WrappedConstants.YEAR, 1, 1, 0, 0, 0)
-        val toTimestamp = LocalDateTime.of(WrappedConstants.YEAR, 12, 31, 23, 59, 59)
-
         withContext(Dispatchers.IO) {
             val accountInfoDeferred = async { null as AccountInfo? }
             val topSongsDeferred = async { databaseDao.mostPlayedSongsStats(fromTimestamp, toTimeStamp = toTimestamp, limit = 30).first() }
@@ -188,6 +190,11 @@ class WrappedManager(
             val uniqueArtistCountDeferred = async { databaseDao.getUniqueArtistCountInRange(fromTimestamp, toTimestamp).first() }
             val uniqueAlbumCountDeferred = async { databaseDao.getUniqueAlbumCountInRange(fromTimestamp, toTimestamp).first() }
             val totalPlayTimeMsDeferred = async { databaseDao.getTotalPlayTimeInRange(fromTimestamp, toTimestamp).first() ?: 0L }
+            val insightsDeferred = async {
+                WrappedInsights.from(
+                    databaseDao.eventsInRange(fromTimestamp, toTimestamp).map { it.timestamp to it.playTime }
+                )
+            }
 
             val results = awaitAll(
                 accountInfoDeferred,
@@ -216,7 +223,8 @@ class WrappedManager(
                     uniqueSongCount = results[4] as Int,
                     uniqueArtistCount = results[5] as Int,
                     totalAlbums = results[6] as Int,
-                    totalMinutes = (results[7] as Long) / 1000 / 60
+                    totalMinutes = (results[7] as Long) / 1000 / 60,
+                    insights = insightsDeferred.await(),
                 )
             }
         }

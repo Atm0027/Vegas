@@ -5,8 +5,26 @@
 
 package com.metrolist.music.ui.screens.wrapped
 
-object WrappedConstants {
-    // This is intentionally hardcoded to 2025 and should not be changed.
-    const val YEAR = 2025
-    const val PLAYLIST_NAME = "Vegas 2025"
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Month
+
+/**
+ * Qué año resume el Wrapped: el año en curso, salvo en enero, que aún muestra el anterior.
+ * La tarjeta de Inicio aparece en diciembre y enero; desde Estadísticas se abre siempre.
+ */
+object WrappedPeriod {
+    fun yearFor(date: LocalDate): Int =
+        if (date.month == Month.JANUARY) date.year - 1 else date.year
+
+    fun isCardSeason(date: LocalDate): Boolean =
+        date.month == Month.DECEMBER || date.month == Month.JANUARY
+
+    fun from(year: Int): LocalDateTime = LocalDateTime.of(year, 1, 1, 0, 0, 0)
+
+    fun to(year: Int): LocalDateTime = LocalDateTime.of(year, 12, 31, 23, 59, 59)
+
+    fun playlistName(year: Int): String = "Vegas Wrapped $year"
+
+    val currentYear: Int get() = yearFor(LocalDate.now())
 }

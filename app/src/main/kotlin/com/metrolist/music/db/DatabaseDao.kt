@@ -641,6 +641,9 @@ interface DatabaseDao {
     @Query("SELECT SUM(playTime) FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     fun getTotalPlayTimeInRange(fromTimeStamp: LocalDateTime, toTimeStamp: LocalDateTime): Flow<Long?>
 
+    @Query("SELECT * FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
+    suspend fun eventsInRange(fromTimeStamp: LocalDateTime, toTimeStamp: LocalDateTime): List<Event>
+
     @Query("SELECT SUM(playTime) FROM event WHERE songId = :songId")
     fun getTotalPlayTimeForSong(songId: String): Long?
 

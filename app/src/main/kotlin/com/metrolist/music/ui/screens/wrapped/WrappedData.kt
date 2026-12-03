@@ -35,13 +35,45 @@ object WrappedRepository {
         MessagePair(40000L..Long.MAX_VALUE, "Certified Stress Tester.", "You made those extractors work overtime for **%d minutes**.")
     )
 
+    private val mensajes = listOf(
+        MessagePair(0L..999L, "Espero que no te decepcione…", "Son **%d minutos**. ¿Calentando motores?"),
+        MessagePair(0L..999L, "Probando el agua, ¿eh?", "**%d minutos**: un chapuzón rápido en el océano musical."),
+        MessagePair(0L..999L, "¿Año ajetreado?", "**%d minutos**: corto, intenso y al grano."),
+        MessagePair(0L..999L, "Dicen que el silencio es oro…", "Pero tú preferiste **%d minutos** de música."),
+
+        MessagePair(1000L..4999L, "Parece que llegaste a Vegas hace poco…", "Y ya le dedicaste **%d minutos**."),
+        MessagePair(1000L..4999L, "Tienes vida más allá de la música.", "**%d minutos** es un buen equilibrio."),
+        MessagePair(1000L..4999L, "Ni muy alto ni muy bajo.", "La dosis justa: **%d minutos**."),
+        MessagePair(1000L..4999L, "Una parada tranquila en tu camino.", "Gracias por quedarte **%d minutos**."),
+
+        MessagePair(5000L..14999L, "Lo tuyo es la música, está claro.", "**%d minutos** de banda sonora para tu año."),
+        MessagePair(5000L..14999L, "Te hemos visto mucho por aquí.", "Poniendo ambiente durante **%d minutos**."),
+        MessagePair(5000L..14999L, "Tus trayectos deben ser divertidos.", "**%d minutos** de melodías."),
+        MessagePair(5000L..14999L, "Constante. Fiable. Con ritmo.", "Sabes lo que te gusta: **%d minutos**."),
+
+        MessagePair(15000L..39999L, "¿Alguna vez te quitas los cascos?", "**%d minutos** dicen que la música es tu oxígeno."),
+        MessagePair(15000L..39999L, "Tu batería pide clemencia.", "Pero tus oídos adoraron esos **%d minutos**."),
+        MessagePair(15000L..39999L, "Energía de protagonista detectada.", "Tu vida fue una peli durante **%d minutos**."),
+        MessagePair(15000L..39999L, "Andando, trabajando, durmiendo…", "Siempre sonaba algo en esos **%d minutos**."),
+
+        MessagePair(40000L..Long.MAX_VALUE, "¿Estás… bien?", "Literalmente viviste aquí **%d minutos**."),
+        MessagePair(40000L..Long.MAX_VALUE, "Nos preocupan tus tímpanos.", "Nivel leyenda: **%d minutos**."),
+        MessagePair(40000L..Long.MAX_VALUE, "El silencio te da miedo, ¿verdad?", "Un muro de sonido de **%d minutos**."),
+        MessagePair(40000L..Long.MAX_VALUE, "Probador oficial de Vegas.", "Hiciste sudar a la app durante **%d minutos**.")
+    )
+
     fun getMessage(minutes: Long): MessagePair {
-        val possibleMessages = messages.filter { minutes in it.range }
+        val spanish = java.util.Locale.getDefault().language == "es"
+        val possibleMessages = (if (spanish) mensajes else messages).filter { minutes in it.range }
         val chosenMessage = if (possibleMessages.isNotEmpty()) {
             possibleMessages.random()
         } else {
             // Fallback for safety
-            MessagePair(0L..Long.MAX_VALUE, "Looks like we lost count!", "But you definitely listened to **%d minutes** of music.")
+            if (spanish) {
+                MessagePair(0L..Long.MAX_VALUE, "¡Hemos perdido la cuenta!", "Pero escuchaste **%d minutos** de música.")
+            } else {
+                MessagePair(0L..Long.MAX_VALUE, "Looks like we lost count!", "But you definitely listened to **%d minutes** of music.")
+            }
         }
         return chosenMessage.copy(
             reveal = chosenMessage.reveal.format(minutes)
