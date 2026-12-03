@@ -64,3 +64,21 @@ class WrappedInsightsTest {
         assertFalse(WrappedPeriod.isCardSeason(LocalDate.of(2027, 2, 1)))
     }
 }
+
+class WrappedCrossfadeTest {
+    @Test
+    fun crossfadeStartsOnOldSongAndEndsOnNewOne() {
+        val (outStart, inStart) = com.metrolist.music.ui.screens.wrapped.WrappedAudioService.crossfadeVolumes(0f, 1f, 1f)
+        assertEquals(1f, outStart, 0.001f)
+        assertEquals(0f, inStart, 0.001f)
+        val (outEnd, inEnd) = com.metrolist.music.ui.screens.wrapped.WrappedAudioService.crossfadeVolumes(1f, 1f, 1f)
+        assertEquals(0f, outEnd, 0.001f)
+        assertEquals(1f, inEnd, 0.001f)
+    }
+
+    @Test
+    fun crossfadeKeepsPowerConstantHalfway() {
+        val (out, `in`) = com.metrolist.music.ui.screens.wrapped.WrappedAudioService.crossfadeVolumes(0.5f, 1f, 1f)
+        assertEquals(1f, out * out + `in` * `in`, 0.001f)
+    }
+}
