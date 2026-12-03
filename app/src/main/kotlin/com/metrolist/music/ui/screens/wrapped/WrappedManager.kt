@@ -7,7 +7,6 @@ package com.metrolist.music.ui.screens.wrapped
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.AccountInfo
 import com.metrolist.music.constants.ArtistSongSortType
@@ -54,7 +53,7 @@ class WrappedManager(
     private val _state = MutableStateFlow(WrappedState())
     val state = _state.asStateFlow()
 
-    fun createPlaylist(imageResName: String) {
+    fun createPlaylist(darkCover: Boolean) {
         if (_state.value.playlistCreationState != PlaylistCreationState.Idle) return
 
         _state.update { it.copy(playlistCreationState = PlaylistCreationState.Creating) }
@@ -65,9 +64,8 @@ class WrappedManager(
 
                     val playlistId = UUID.randomUUID().toString()
 
-                    val drawableId = context.resources.getIdentifier(imageResName, "drawable", context.packageName)
-                    val bitmap = BitmapFactory.decodeResource(context.resources, drawableId)
-                    val file = File(context.cacheDir, "$playlistId.png")
+                    val bitmap = WrappedCover.render(context, year, darkCover)
+                    val file = File(context.filesDir, "wrapped").apply { mkdirs() }.resolve("$playlistId.png")
                     FileOutputStream(file).use {
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
                     }

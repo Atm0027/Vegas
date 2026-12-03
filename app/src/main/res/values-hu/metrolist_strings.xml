@@ -314,7 +314,6 @@
     <string name="wrapped_ready_title">AZ ÖSSZEFOGLALÓD KÉSZ!</string>
     <string name="wrapped_ready_subtitle">Ideje megnézni, melyik számot imádta a legjobban…</string>
     <string name="wrapped_thank_you">Köszönjük, hogy meghallgatta!</string>
-    <string name="wrapped_special_thanks">Külön köszönet MO Agamy-nak a Metrolist létrehozásáért</string>
     <string name="wrapped_close">Összefoglaló bezárása</string>
     <string name="wrapped_playlist_title">Az Ön %s Összefoglalója</string>
     <string name="wrapped_create_playlist">Lejátszási lista létrehozása</string>

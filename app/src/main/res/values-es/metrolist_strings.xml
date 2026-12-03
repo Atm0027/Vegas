@@ -219,7 +219,6 @@
     <string name="wrapped_ready_title">¡TU WRAPPED ESTÁ LISTO!</string>
     <string name="wrapped_ready_subtitle">Descubre lo que más te ha gustado este año…</string>
     <string name="wrapped_thank_you">¡Gracias por escuchar!</string>
-    <string name="wrapped_special_thanks">Un agradecimiento especial a MO Agamy por crear Metrolist</string>
     <string name="wrapped_close">Cerrar Wrapped</string>
     <string name="wrapped_playlist_title">Vegas Wrapped %s</string>
     <string name="wrapped_create_playlist">Crear lista de reproducción</string>
@@ -882,4 +881,5 @@
     <string name="wrapped_share_chooser">Comparte tu Wrapped</string>
     <string name="wrapped_mute">Silenciar</string>
     <string name="wrapped_open">Ver Wrapped</string>
+    <string name="wrapped_see_you">Nos vemos en el Vegas Wrapped %d</string>
 </resources>

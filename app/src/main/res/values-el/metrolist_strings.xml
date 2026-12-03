@@ -223,7 +223,6 @@
     <string name="wrapped_intro_button">Πάμε!</string>
     <string name="wrapped_logo_content_description">Λογότυπο Vegas</string>
     <string name="wrapped_ready_subtitle">Ήρθε η ώρα να δείτε τι λατρέψατε φέτος.</string>
-    <string name="wrapped_special_thanks">Ιδιαίτερες ευχαριστίες στον MO Agamy για τη δημιουργία του Metrolist</string>
     <string name="wrapped_create_playlist">Δημιουργία λίστας αναπαραγωγής</string>
     <string name="wrapped_playlist_saved">Η λίστα αναπαραγωγής αποθηκεύτηκε</string>
     <string name="equalizer_header">Ισοσταθμιστής</string>
