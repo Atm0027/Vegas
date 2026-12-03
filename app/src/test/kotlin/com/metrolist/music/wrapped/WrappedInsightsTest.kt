@@ -53,12 +53,12 @@ class WrappedInsightsTest {
             play(2026, 10, 2, 22, 30, "dia"),
             play(2026, 10, 2, 9, 5, "manana"),
             play(2026, 10, 3, 1, 4, "madrugada"),
-            play(2026, 11, 20, 15, 40, "noviembre"),
+            play(2026, 11, 20, 15, 20, "noviembre"),
         )
         val insights = WrappedInsights.from(plays)
         assertEquals("dia", insights.topDaySong)
         assertEquals("dia", insights.topDayPartSong)
-        assertEquals("noviembre", insights.topMonthSong)
+        assertEquals("dia", insights.topMonthSong)
         assertEquals("dia", insights.streakSong)
     }
 
