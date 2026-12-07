@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,11 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.R
 import com.metrolist.music.ui.screens.wrapped.DayPart
+import com.metrolist.music.ui.screens.wrapped.ListeningAge
 import com.metrolist.music.ui.screens.wrapped.WrappedInsights
 import com.metrolist.music.ui.screens.wrapped.components.AnimatedBackground
 import com.metrolist.music.ui.screens.wrapped.components.ShapeType
 import com.metrolist.music.ui.theme.bbh_bartle
 import kotlinx.coroutines.delay
+import java.time.LocalTime
 import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -150,16 +155,6 @@ fun WrappedTopDayScreen(insights: WrappedInsights, isVisible: Boolean) {
 }
 
 @Composable
-private fun dayPartLabel(part: DayPart): String = stringResource(
-    when (part) {
-        DayPart.MADRUGADA -> R.string.wrapped_daypart_early
-        DayPart.MANANA -> R.string.wrapped_daypart_morning
-        DayPart.TARDE -> R.string.wrapped_daypart_afternoon
-        DayPart.NOCHE -> R.string.wrapped_daypart_night
-    }
-)
-
-@Composable
 private fun dayPartVerdict(part: DayPart): String = stringResource(
     when (part) {
         DayPart.MADRUGADA -> R.string.wrapped_clock_verdict_early
@@ -169,35 +164,17 @@ private fun dayPartVerdict(part: DayPart): String = stringResource(
     }
 )
 
-@Composable
-private fun HorizontalBar(label: String, minutes: Long, fraction: Float, highlighted: Boolean, visible: Boolean) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(visible, fraction) {
-        if (visible) progress.animateTo(fraction, tween(1200, easing = FastOutSlowInEasing))
-    }
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color.White, fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Normal)
-            Text(stringResource(R.string.wrapped_artist_listening_time, minutes), color = Color.White.copy(alpha = 0.7f))
-        }
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))
-                .background(Color.White.copy(alpha = 0.12f))
-        ) {
-            Box(
-                Modifier.fillMaxHeight().fillMaxWidth(progress.value.coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(if (highlighted) Accent else Color.White.copy(alpha = 0.6f))
-            )
-        }
-    }
-}
+internal fun hourLabel(hour: Int): String =
+    LocalTime.of(hour, 0).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
+/** «Tu reloj musical»: barras por hora (solo las horas con música y su entorno) y tu hora punta. Basado en MetrolistGroup/Metrolist@3b8e05bff. */
 @Composable
 fun WrappedClockScreen(insights: WrappedInsights, isVisible: Boolean) {
     val visible = rememberRevealed(isVisible)
-    val max = (insights.minutesByDayPart.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val hours = remember(insights.minutesByHour) { WrappedInsights.listeningWindow(insights.minutesByHour) }
+    val max = (insights.minutesByHour.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    // Una etiqueta cada pocas barras, para que no se pisen.
+    val labelStep = ((hours.size + 7) / 8).coerceAtLeast(1)
     Box(Modifier.fillMaxSize()) {
         AnimatedBackground(elementCount = 20, shapeTypes = listOf(ShapeType.Circle))
         Column(
@@ -207,31 +184,68 @@ fun WrappedClockScreen(insights: WrappedInsights, isVisible: Boolean) {
         ) {
             Reveal(visible, 0) { PageTitle(stringResource(R.string.wrapped_clock_title)) }
             Spacer(Modifier.height(24.dp))
-            val top = insights.topDayPart
+            val top = insights.topHour
             if (top == null) {
                 Text(stringResource(R.string.wrapped_no_data), color = Color.White)
             } else {
                 Reveal(visible, 1) {
                     Text(
-                        text = dayPartVerdict(top),
-                        fontSize = 22.sp,
-                        lineHeight = 28.sp,
+                        text = stringResource(R.string.wrapped_peak_hour, hourLabel(top)),
+                        fontSize = 26.sp,
+                        lineHeight = 32.sp,
                         color = Accent,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
                 }
-                Spacer(Modifier.height(24.dp))
-                DayPart.entries.forEachIndexed { index, part ->
-                    Reveal(visible, 2 + index) {
-                        val minutes = insights.minutesByDayPart[part] ?: 0L
-                        HorizontalBar(
-                            label = dayPartLabel(part),
-                            minutes = minutes,
-                            fraction = minutes.toFloat() / max,
-                            highlighted = part == top,
-                            visible = visible,
+                Spacer(Modifier.height(8.dp))
+                Reveal(visible, 2) {
+                    Text(
+                        text = dayPartVerdict(DayPart.of(top)),
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(200.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    hours.forEachIndexed { index, hour ->
+                        val minutes = insights.minutesByHour[hour]
+                        val progress = remember { Animatable(0f) }
+                        LaunchedEffect(visible) {
+                            if (visible) {
+                                delay(500L + index * 40L)
+                                progress.animateTo(minutes.toFloat() / max, tween(900, easing = FastOutSlowInEasing))
+                            }
+                        }
+                        Box(
+                            Modifier.weight(1f)
+                                .fillMaxHeight(if (minutes > 0) (progress.value * 0.95f).coerceAtLeast(0.02f) else 0.01f)
+                                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                .background(if (hour == top) Accent else Color.White.copy(alpha = 0.45f))
                         )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    hours.forEachIndexed { index, hour ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (index % labelStep == 0) {
+                                Text(
+                                    text = hour.toString(),
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.wrapContentWidth(unbounded = true),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -332,6 +346,64 @@ fun WrappedStreakScreen(insights: WrappedInsights, isVisible: Boolean) {
                     color = Color.White.copy(alpha = 0.8f),
                     textAlign = TextAlign.Center,
                 )
+            }
+        }
+    }
+}
+
+/** «Tu edad musical». Basado en MetrolistGroup/Metrolist@922a2d8e3. */
+@Composable
+fun WrappedListeningAgeScreen(listeningAge: ListeningAge?, isVisible: Boolean) {
+    val visible = rememberRevealed(isVisible)
+    Box(Modifier.fillMaxSize()) {
+        AnimatedBackground(elementCount = 22, shapeTypes = listOf(ShapeType.Circle, ShapeType.Line))
+        Column(
+            Modifier.fillMaxSize().padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Reveal(visible, 0) { PageTitle(stringResource(R.string.wrapped_listening_age_title)) }
+            Spacer(Modifier.height(24.dp))
+            if (listeningAge == null) {
+                Text(stringResource(R.string.wrapped_no_data), color = Color.White)
+            } else {
+                Box(
+                    Modifier.size(180.dp).clip(CircleShape).background(Accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val animated = remember { Animatable(0f) }
+                    LaunchedEffect(visible) {
+                        if (visible) animated.animateTo(listeningAge.age.toFloat(), tween(1500, easing = FastOutSlowInEasing))
+                    }
+                    Text(
+                        text = animated.value.toInt().toString(),
+                        fontFamily = bbh_bartle,
+                        fontSize = 80.sp,
+                        color = Color.Black,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
+                Reveal(visible, 1) {
+                    Text(
+                        text = stringResource(R.string.wrapped_listening_age_headline, listeningAge.age),
+                        fontSize = 24.sp,
+                        lineHeight = 30.sp,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Reveal(visible, 2) {
+                    Text(
+                        text = stringResource(R.string.wrapped_listening_age_detail, listeningAge.averageYear, listeningAge.decade),
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

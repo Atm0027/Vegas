@@ -986,6 +986,10 @@
     <string name="wrapped_months_title">Your year, month by month</string>
     <string name="wrapped_top_month">%1$s was your month: %2$d minutes</string>
     <string name="wrapped_streak_title">Your longest streak</string>
+    <string name="wrapped_peak_hour">Your peak hour: %1$s</string>
+    <string name="wrapped_listening_age_title">Your listening age</string>
+    <string name="wrapped_listening_age_headline">You listen like you\'re %1$d</string>
+    <string name="wrapped_listening_age_detail">Your music averages %1$d, with the %2$ds leading the way.</string>
     <string name="wrapped_streak_days">days in a row with music</string>
     <string name="wrapped_active_days">You played music on %d days this year</string>
     <string name="wrapped_summary_title">Vegas Wrapped %d</string>

@@ -20,18 +20,24 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDateTime
 import java.util.Calendar
 import java.util.UUID
+
+private const val MAX_ALBUM_LOOKUPS = 15
+private const val ALBUM_LOOKUP_TIMEOUT_MS = 4_000L
+private const val ALBUM_LOOKUP_BUDGET_MS = 8_000L
 
 sealed class PlaylistCreationState {
     object Idle : PlaylistCreationState()
@@ -166,9 +172,10 @@ class WrappedManager(
             // Cada pantalla de hábitos suena con la canción que más pusiste en ese momento.
             val insights = _state.value.insights
             playlistMap[WrappedScreenType.TopDay] = insights.topDaySong ?: introSong
-            playlistMap[WrappedScreenType.Clock] = insights.topDayPartSong ?: introSong
+            playlistMap[WrappedScreenType.Clock] = insights.topHourSong ?: insights.topDayPartSong ?: introSong
             playlistMap[WrappedScreenType.Months] = insights.topMonthSong ?: endSong
             playlistMap[WrappedScreenType.Streak] = insights.streakSong ?: endSong
+            playlistMap[WrappedScreenType.ListeningAgePage] = _state.value.listeningAge?.decadeSong ?: endSong
             playlistMap[WrappedScreenType.Playlist] = endSong
             playlistMap[WrappedScreenType.Summary] = topSong.id
             playlistMap[WrappedScreenType.Conclusion] = topSong.id
@@ -196,6 +203,8 @@ class WrappedManager(
                     databaseDao.eventsInRange(fromTimestamp, toTimestamp).map { WrappedPlay(it.songId, it.timestamp, it.playTime) }
                 )
             }
+
+            val listeningAgeDeferred = async { resolveListeningAge() }
 
             val results = awaitAll(
                 accountInfoDeferred,
@@ -226,6 +235,7 @@ class WrappedManager(
                     totalAlbums = results[6] as Int,
                     totalMinutes = (results[7] as Long) / 1000 / 60,
                     insights = insightsDeferred.await(),
+                    listeningAge = listeningAgeDeferred.await(),
                 )
             }
         }
@@ -233,6 +243,51 @@ class WrappedManager(
         generatePlaylistMap()
         _state.update { it.copy(isDataReady = true) }
         Timber.tag("WrappedManager").d("Wrapped data preparation finished")
+    }
+
+    /**
+     * Años de lo escuchado: los de la biblioteca y, para las canciones más escuchadas cuyo álbum no tiene año
+     * guardado, los pide a YouTube Music (como mucho [MAX_ALBUM_LOOKUPS] álbumes y [ALBUM_LOOKUP_BUDGET_MS] en
+     * total; sin conexión se calcula con lo que haya). Basado en MetrolistGroup/Metrolist@922a2d8e3 y @9703f9c18.
+     */
+    private suspend fun resolveListeningAge(): ListeningAge? = try {
+        val rows = databaseDao.songYearsInRange(fromTimestamp, toTimestamp)
+        val fetchedYears = mutableMapOf<String, Int>()
+        val missingAlbums = rows
+            .filter { ListeningAge.validYear(it.year, year) == null && !it.albumId.isNullOrBlank() }
+            .sortedByDescending { it.playTime }
+            .mapNotNull { it.albumId }
+            .distinct()
+            .take(MAX_ALBUM_LOOKUPS)
+        if (missingAlbums.isNotEmpty()) {
+            withTimeoutOrNull(ALBUM_LOOKUP_BUDGET_MS) {
+                coroutineScope {
+                    missingAlbums.map { albumId ->
+                        async {
+                            val albumYear = withTimeoutOrNull(ALBUM_LOOKUP_TIMEOUT_MS) {
+                                YouTube.album(albumId, withSongs = false).getOrNull()?.album?.year
+                            }
+                            ListeningAge.validYear(albumYear, year)?.let { albumId to it }
+                        }
+                    }.awaitAll().filterNotNull().forEach { (albumId, albumYear) -> fetchedYears[albumId] = albumYear }
+                }
+            }
+        }
+        ListeningAge.from(
+            rows.map { row ->
+                YearPlay(
+                    songId = row.songId,
+                    year = ListeningAge.validYear(row.year, year) ?: row.albumId?.let { fetchedYears[it] },
+                    playTimeMs = row.playTime,
+                )
+            },
+            wrappedYear = year,
+        )
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.tag("WrappedManager").w(e, "Could not compute listening age")
+        null
     }
 
     fun dispose() {
