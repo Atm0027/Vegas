@@ -29,6 +29,7 @@ import com.metrolist.music.constants.SongSortType
 import com.metrolist.music.db.entities.Album
 import com.metrolist.music.db.entities.AlbumArtistMap
 import com.metrolist.music.db.entities.AlbumEntity
+import com.metrolist.music.db.entities.SongYearPlay
 import com.metrolist.music.db.entities.AlbumWithSongs
 import com.metrolist.music.db.entities.Artist
 import com.metrolist.music.db.entities.ArtistEntity
@@ -643,6 +644,19 @@ interface DatabaseDao {
 
     @Query("SELECT * FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     suspend fun eventsInRange(fromTimeStamp: LocalDateTime, toTimeStamp: LocalDateTime): List<Event>
+
+    @Query(
+        """
+        SELECT song.id AS songId, song.albumId AS albumId, CASE WHEN song.year BETWEEN 1920 AND 2999 THEN song.year ELSE album.year END AS year,
+               SUM(event.playTime) AS playTime
+        FROM event
+        JOIN song ON song.id = event.songId
+        LEFT JOIN album ON album.id = song.albumId
+        WHERE event.timestamp >= :fromTimeStamp AND event.timestamp <= :toTimeStamp
+        GROUP BY song.id
+        """
+    )
+    suspend fun songYearsInRange(fromTimeStamp: LocalDateTime, toTimeStamp: LocalDateTime): List<SongYearPlay>
 
     @Query("SELECT SUM(playTime) FROM event WHERE songId = :songId")
     fun getTotalPlayTimeForSong(songId: String): Long?

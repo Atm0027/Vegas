@@ -871,6 +871,10 @@
     <string name="wrapped_months_title">Tu año, mes a mes</string>
     <string name="wrapped_top_month">%1$s fue tu mes: %2$d minutos</string>
     <string name="wrapped_streak_title">Tu racha más larga</string>
+    <string name="wrapped_peak_hour">Tu hora punta: %1$s</string>
+    <string name="wrapped_listening_age_title">Tu edad musical</string>
+    <string name="wrapped_listening_age_headline">Escuchas como si tuvieras %1$d años</string>
+    <string name="wrapped_listening_age_detail">Tu música es, de media, de %1$d, y mandan los años %2$d.</string>
     <string name="wrapped_streak_days">días seguidos con música</string>
     <string name="wrapped_active_days">Pusiste música %d días este año</string>
     <string name="wrapped_summary_title">Vegas Wrapped %d</string>

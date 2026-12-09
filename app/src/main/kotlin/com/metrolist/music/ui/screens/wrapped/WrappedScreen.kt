@@ -44,6 +44,7 @@ import com.metrolist.music.R
 import com.metrolist.music.ui.screens.wrapped.pages.ConclusionPage
 import com.metrolist.music.ui.screens.wrapped.pages.PlaylistPage
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedClockScreen
+import com.metrolist.music.ui.screens.wrapped.pages.WrappedListeningAgeScreen
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedMonthsScreen
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedStreakScreen
 import com.metrolist.music.ui.screens.wrapped.pages.WrappedSummaryPage
@@ -95,6 +96,8 @@ sealed class WrappedScreenType {
     object Months : WrappedScreenType()
 
     object Streak : WrappedScreenType()
+
+    object ListeningAgePage : WrappedScreenType()
 
     object Playlist : WrappedScreenType()
 
@@ -169,9 +172,10 @@ fun WrappedScreenContent() {
         }
     }
 
+    val state by manager.state.collectAsStateWithLifecycle()
     val screens =
-        remember {
-            listOf(
+        remember(state.listeningAge != null) {
+            listOfNotNull(
                 WrappedScreenType.Welcome,
                 WrappedScreenType.MinutesTease,
                 WrappedScreenType.MinutesReveal,
@@ -188,13 +192,14 @@ fun WrappedScreenContent() {
                 WrappedScreenType.Clock,
                 WrappedScreenType.Months,
                 WrappedScreenType.Streak,
+                // Solo si hay años suficientes; se conoce antes de pasar de la intriga de los minutos.
+                WrappedScreenType.ListeningAgePage.takeIf { state.listeningAge != null },
                 WrappedScreenType.Playlist,
                 WrappedScreenType.Summary,
                 WrappedScreenType.Conclusion,
             )
         }
     val pagerState = rememberPagerState(pageCount = { screens.size })
-    val state by manager.state.collectAsStateWithLifecycle()
     val isMuted by audioService.isMuted.collectAsStateWithLifecycle()
     val messagePair =
         rememberSaveable(state.totalMinutes, saver = messagePairSaver) {
@@ -351,6 +356,13 @@ fun WrappedScreenContent() {
                     WrappedStreakScreen(
                         insights = state.insights,
                         isVisible = pagerState.currentPage == screens.indexOf(WrappedScreenType.Streak),
+                    )
+                }
+
+                is WrappedScreenType.ListeningAgePage -> {
+                    WrappedListeningAgeScreen(
+                        listeningAge = state.listeningAge,
+                        isVisible = pagerState.currentPage == screens.indexOf(WrappedScreenType.ListeningAgePage),
                     )
                 }
 

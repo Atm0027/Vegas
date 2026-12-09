@@ -21,6 +21,8 @@ data class WrappedState(
     val uniqueArtistCount: Int = 0,
     val totalAlbums: Int = 0,
     val insights: WrappedInsights = WrappedInsights(),
+    /** Null si no hay años suficientes para calcularla (no se muestra la pantalla). */
+    val listeningAge: ListeningAge? = null,
     val isDataReady: Boolean = false,
     val trackMap: Map<WrappedScreenType, String?> = emptyMap(),
     val playlistCreationState: PlaylistCreationState = PlaylistCreationState.Idle
