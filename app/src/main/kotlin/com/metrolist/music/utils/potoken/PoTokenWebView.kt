@@ -73,12 +73,16 @@ class PoTokenWebView private constructor(
     }
     private lateinit var expirationInstant: Instant
 
+    // BotGuard fingerprints the real engine and platform, so PO tokens minted under a spoofed
+    // user agent get 403s from googlevideo after the first ~1 MB. Keep the WebView's own UA and
+    // send the same one on the BotGuard requests.
+    private val userAgent: String = webView.settings.userAgentString
+
     //region Initialization
     init {
         val webViewSettings = webView.settings
         //noinspection SetJavaScriptEnabled we want to use JavaScript!
         webViewSettings.javaScriptEnabled = true
-        webViewSettings.userAgentString = USER_AGENT
         webViewSettings.blockNetworkLoads = true // the WebView does not need internet access
 
         // so that we can run async functions and get back the result
@@ -381,7 +385,7 @@ class PoTokenWebView private constructor(
             val requestBuilder = okhttp3.Request.Builder()
                 .post(data.toRequestBody())
                 .headers(mapOf(
-                    "User-Agent" to USER_AGENT,
+                    "User-Agent" to userAgent,
                     "Accept" to "application/json",
                     "Content-Type" to "application/json+protobuf",
                     "x-goog-api-key" to GOOGLE_API_KEY,
@@ -449,8 +453,6 @@ class PoTokenWebView private constructor(
         private const val TAG = "PoTokenWebView"
         private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
         private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
-        private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
         private const val JS_INTERFACE = "PoTokenWebView"
 
         // Init does network round-trips (botguard Create/GenerateIT) + JS execution; a WebView
