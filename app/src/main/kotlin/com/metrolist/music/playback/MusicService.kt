@@ -337,19 +337,25 @@ class MusicService :
             .flatMapLatest { mediaMetadata ->
                 database.song(mediaMetadata?.id)
             }.stateIn(scope, SharingStarted.Lazily, null)
-    /** Vegas: quick-add target and whether the playing song is already in it (drives the Android Auto button). */
-    private val quickAddTarget =
+    /**
+     * Vegas: quick-add target and whether the playing song is already in it (drives the Android Auto button).
+     * Lazy: reading [dataStore] in a property initializer runs before attachBaseContext and crashes
+     * with a null base context when the process starts through the service.
+     */
+    private val quickAddTarget by lazy {
         dataStore.data
             .map { it[AndroidAutoTargetPlaylistKey] ?: MediaSessionConstants.TARGET_PLAYLIST_AUTO }
             .distinctUntilChanged()
             .flatMapLatest { id -> database.playlist(id) }
             .stateIn(scope, SharingStarted.Lazily, null)
-    private val inQuickAddTarget =
+    }
+    private val inQuickAddTarget by lazy {
         combine(currentMediaMetadata, quickAddTarget) { song, target -> song?.id to target?.id }
             .distinctUntilChanged()
             .flatMapLatest { (songId, targetId) ->
                 if (songId == null || targetId == null) flowOf(false) else database.isSongInPlaylist(targetId, songId)
             }.stateIn(scope, SharingStarted.Lazily, false)
+    }
     private val currentFormat =
         currentMediaMetadata.flatMapLatest { mediaMetadata ->
             database.format(mediaMetadata?.id)
