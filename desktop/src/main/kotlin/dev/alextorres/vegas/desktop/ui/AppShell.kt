@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.alextorres.vegas.desktop.lyrics.LyricsState
 import dev.alextorres.vegas.desktop.playback.PlayerUiState
+import dev.alextorres.vegas.desktop.playback.SleepState
 import dev.alextorres.vegas.desktop.ui.dialogs.TextInputDialog
 import dev.alextorres.vegas.desktop.ui.player.BarActions
 import dev.alextorres.vegas.desktop.ui.player.FullPlayer
@@ -94,6 +95,7 @@ fun AppShell(
     onRetryLyrics: () -> Unit,
     backdrop: BackdropColors,
     fullScreen: Boolean,
+    sleep: SleepState,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -148,7 +150,7 @@ fun AppShell(
                         )
                     }
                 }
-                PlayerBar(player, actions, bar, prefs.volume, openTab = panel.tab.takeIf { playerOpen }, fullScreen = fullScreen)
+                PlayerBar(player, actions, bar, prefs.volume, openTab = panel.tab.takeIf { playerOpen }, fullScreen = fullScreen, sleep = sleep)
             }
             player.message?.let { message ->
                 LaunchedEffect(message) {

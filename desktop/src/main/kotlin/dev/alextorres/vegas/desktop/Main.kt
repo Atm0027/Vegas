@@ -22,11 +22,14 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -54,6 +57,7 @@ import dev.alextorres.vegas.desktop.offline.SongDownloader
 import dev.alextorres.vegas.desktop.playback.AudioEngine
 import dev.alextorres.vegas.desktop.playback.PlayerController
 import dev.alextorres.vegas.desktop.playback.QueueStore
+import dev.alextorres.vegas.desktop.playback.SleepTimer
 import dev.alextorres.vegas.desktop.playback.StreamResolver
 import dev.alextorres.vegas.desktop.playback.toTrack
 import dev.alextorres.vegas.desktop.recents.Recents
@@ -74,7 +78,10 @@ import dev.alextorres.vegas.desktop.ui.PlayerPanel
 import dev.alextorres.vegas.desktop.ui.SearchState
 import dev.alextorres.vegas.desktop.ui.Shortcut
 import dev.alextorres.vegas.desktop.ui.ShortcutKeys
+import dev.alextorres.vegas.desktop.ui.Strings
 import dev.alextorres.vegas.desktop.ui.dialogs.AddToPlaylistDialog
+import dev.alextorres.vegas.desktop.ui.dialogs.EqualizerDialog
+import dev.alextorres.vegas.desktop.ui.dialogs.SleepTimerDialog
 import dev.alextorres.vegas.desktop.ui.screens.LocalVegas
 import dev.alextorres.vegas.desktop.ui.screens.ScreenContent
 import dev.alextorres.vegas.desktop.ui.screens.VegasDeps
@@ -133,7 +140,10 @@ fun main(args: Array<String>) {
     YouTube.locale = YouTubeLocale(gl = "ES", hl = "es")
     val settings = DesktopSettings(dataDir.resolve("settings.json"))
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val engine = AudioEngine().apply { volume = settings.flow.value.volume }
+    val engine = AudioEngine().apply {
+        volume = settings.flow.value.volume
+        equalizer = settings.flow.value.equalizer
+    }
     val resolver = StreamResolver.live {
         when (settings.flow.value.audioQuality) {
             AudioQualitySetting.HIGH -> InnerTubeXAudioQuality.HIGH
@@ -158,6 +168,8 @@ fun main(args: Array<String>) {
         store = QueueStore(dataDir.resolve("queue.json")),
         offline = offline,
     )
+    val sleepTimer = SleepTimer(scope, pause = controller::pause, setFade = { engine.fade = it })
+    controller.stopAfterSong = sleepTimer::consumeEndOfSong
     val downloader = SongDownloader(StreamResolver.downloadSource(), offline, dataDir.resolve("downloads-tmp"))
     val downloads = DownloadManager(scope, offline, downloader::download)
     scope.launch {
@@ -211,6 +223,7 @@ fun main(args: Array<String>) {
         var windowVisible by remember { mutableStateOf(!options.silent) }
         val showCount by showRequests.collectAsState()
         LaunchedEffect(showCount) { if (showCount > 0) windowVisible = true }
+        val show: () -> Unit = { showRequests.update { it + 1 } }
         fun bounds() = WindowBounds(
             windowState.position.x.value.toInt(),
             windowState.position.y.value.toInt(),
@@ -238,25 +251,52 @@ fun main(args: Array<String>) {
             engine.release()
             exitApplication()
         }
-        if (!windowVisible) {
-            // Silent start: Vegas plays and answers JARVIS from the tray, without taking the focus.
+        val prefs by settings.flow.collectAsState()
+        val player by controller.state.collectAsState()
+        val sleep by sleepTimer.state.collectAsState()
+        val trayState = rememberTrayState()
+        // Silent start or closed to the tray: Vegas plays and answers JARVIS without a window. With «seguir junto al
+        // reloj» the icon is there from the start: a notification sent before the icon exists gets lost.
+        if (!windowVisible || (prefs.closeToTray && isTraySupported)) {
             Tray(
                 icon = painterResource("vegas.png"),
-                tooltip = "Vegas",
-                onAction = { windowVisible = true },
+                state = trayState,
+                tooltip = player.current?.let { "${it.title} · ${it.artists}" } ?: Strings.APP_NAME,
+                onAction = show,
                 menu = {
-                    Item("Abrir Vegas", onClick = { windowVisible = true })
-                    Item("Salir", onClick = quit)
+                    Item(Strings.OPEN_VEGAS, onClick = show)
+                    if (player.current != null) {
+                        Item(if (player.isPlaying) Strings.PAUSE else Strings.PLAY, onClick = controller::togglePlay)
+                        Item(Strings.NEXT, onClick = controller::next)
+                    }
+                    Separator()
+                    Item(Strings.QUIT, onClick = quit)
                 },
             )
         }
-        val prefs by settings.flow.collectAsState()
-        val player by controller.state.collectAsState()
         val navigator = remember { Navigator() }
         val panel = remember { PlayerPanel() }
         val search = remember { SearchState() }
         var mini by remember { mutableStateOf(false) }
         var addTarget by remember { mutableStateOf<List<Track>?>(null) }
+        var sleepTimerOpen by remember { mutableStateOf(false) }
+        var equalizerOpen by remember { mutableStateOf(false) }
+        val openEqualizer: () -> Unit = { equalizerOpen = true }
+        var trayExplained by remember { mutableStateOf(false) }
+        val close: () -> Unit = {
+            if (settings.flow.value.closeToTray && isTraySupported) {
+                settings.update { it.copy(windowBounds = beforeFullScreen?.takeIf { fullScreen } ?: bounds()) }
+                controller.persist()
+                mini = false
+                windowVisible = false
+                if (!trayExplained) {
+                    trayExplained = true
+                    trayState.sendNotification(Notification(Strings.APP_NAME, Strings.STILL_RUNNING))
+                }
+            } else {
+                quit()
+            }
+        }
         val deps = remember {
             VegasDeps(
                 controller = controller,
@@ -270,6 +310,7 @@ fun main(args: Array<String>) {
                 importer = importer,
                 recents = recents,
                 search = search,
+                openEqualizer = openEqualizer,
             )
         }
         val actions = remember {
@@ -303,7 +344,7 @@ fun main(args: Array<String>) {
             mini = true
             windowState.isMinimized = true
         }
-        val bar = BarActions(setVolume, toggleMute, panel::toggle, openMini, toggleFullScreen)
+        val bar = BarActions(setVolume, toggleMute, panel::toggle, openMini, toggleFullScreen, openSleepTimer = { sleepTimerOpen = true }, openEqualizer = openEqualizer)
         val art = rememberArtworkColors(player.current?.thumbnailUrl, prefs.dynamicColor, coil3.SingletonImageLoader.get(PlatformContext.INSTANCE))
         val backdrop = if (prefs.pureBlack) BackdropColors.Black else art.backdrop
         val (lyrics, retryLyrics) = rememberLyrics(lyricsRepository, player, wanted = mini || (panel.open && panel.tab == PlayerTab.LYRICS))
@@ -326,13 +367,13 @@ fun main(args: Array<String>) {
         }
 
         Window(
-            onCloseRequest = quit,
+            onCloseRequest = close,
             visible = windowVisible,
             title = "Vegas",
             icon = painterResource("vegas.png"),
             state = windowState,
             // With a dialog open the keys are the dialog's.
-            onPreviewKeyEvent = { e -> addTarget == null && shortcuts.handle(e, ::run) },
+            onPreviewKeyEvent = { e -> addTarget == null && !sleepTimerOpen && !equalizerOpen && shortcuts.handle(e, ::run) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             LaunchedEffect(showCount) {
@@ -354,11 +395,23 @@ fun main(args: Array<String>) {
                         onRetryLyrics = retryLyrics,
                         backdrop = backdrop,
                         fullScreen = fullScreen,
+                        sleep = sleep,
                         modifier = Modifier.onPointerEvent(PointerEventType.Press) { e ->
                             if (e.button == PointerButton.Back) run(Shortcut.BACK)
                         },
                     ) {
                         ScreenContent(screen)
+                    }
+                    if (sleepTimerOpen) SleepTimerDialog(sleepTimer) { sleepTimerOpen = false }
+                    if (equalizerOpen) {
+                        EqualizerDialog(
+                            settings = prefs.equalizer,
+                            onChange = { change ->
+                                settings.update { it.copy(equalizer = change(it.equalizer)) }
+                                engine.equalizer = settings.flow.value.equalizer
+                            },
+                            onDismiss = { equalizerOpen = false },
+                        )
                     }
                     addTarget?.let { tracks ->
                         AddToPlaylistDialog(tracks, library) { message ->

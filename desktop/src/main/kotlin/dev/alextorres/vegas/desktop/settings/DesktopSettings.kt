@@ -5,6 +5,7 @@
 
 package dev.alextorres.vegas.desktop.settings
 
+import dev.alextorres.vegas.desktop.playback.EqualizerSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,9 @@ class DesktopSettings(private val file: Path) {
         val sidebarCollapsed: Boolean = false,
         /** Where the mini player was left; null puts it in the bottom right corner. */
         val miniPosition: WindowSpot? = null,
+        /** The window's X hides Vegas next to the clock instead of quitting. */
+        val closeToTray: Boolean = false,
+        val equalizer: EqualizerSettings = EqualizerSettings(),
     )
 
     private val json = Json {

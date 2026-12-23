@@ -25,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.alextorres.vegas.desktop.playback.EqualizerPreset
 import dev.alextorres.vegas.desktop.settings.AudioQualitySetting
 import dev.alextorres.vegas.desktop.ui.Strings
 
 @Composable
 fun SettingsScreen() {
-    val settings = LocalVegas.current.settings
+    val deps = LocalVegas.current
+    val settings = deps.settings
     val prefs by settings.flow.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding).widthIn(max = 720.dp)) {
         Text(Strings.SETTINGS, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -41,22 +43,45 @@ fun SettingsScreen() {
                     ChoiceChip(label, selected = prefs.audioQuality == q) { settings.update { it.copy(audioQuality = q) } }
                 }
         }
+        Setting(
+            Strings.EQUALIZER,
+            when {
+                !prefs.equalizer.enabled -> Strings.EQUALIZER_OFF
+                else -> EqualizerPreset.of(prefs.equalizer)?.label ?: Strings.EQUALIZER_CUSTOM
+            },
+            deps.openEqualizer,
+        )
+        Toggle(Strings.CLOSE_TO_TRAY, prefs.closeToTray, Strings.CLOSE_TO_TRAY_NOTE) { v -> settings.update { it.copy(closeToTray = v) } }
         Toggle(Strings.DYNAMIC_COLOR, prefs.dynamicColor) { v -> settings.update { it.copy(dynamicColor = v) } }
         Toggle(Strings.PURE_BLACK, prefs.pureBlack) { v -> settings.update { it.copy(pureBlack = v) } }
         Toggle(Strings.HIDE_EXPLICIT, prefs.hideExplicit) { v -> settings.update { it.copy(hideExplicit = v) } }
         Toggle(Strings.HIDE_VIDEO_SONGS, prefs.hideVideoSongs) { v -> settings.update { it.copy(hideVideoSongs = v) } }
         DownloadSettings()
-        LocalVegas.current.sync?.let { SyncSettings(it) }
+        deps.sync?.let { SyncSettings(it) }
     }
 }
 
 @Composable
-private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Setting(label: String, value: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Note(value)
+    }
+}
+
+@Composable
+private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun Toggle(label: String, checked: Boolean, note: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 12.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            note?.let { Note(it) }
+        }
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }

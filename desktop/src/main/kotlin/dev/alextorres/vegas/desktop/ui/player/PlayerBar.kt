@@ -25,20 +25,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.alextorres.vegas.desktop.playback.PlayerUiState
 import dev.alextorres.vegas.desktop.playback.RepeatMode
+import dev.alextorres.vegas.desktop.playback.SleepState
 import dev.alextorres.vegas.desktop.playback.Track
 import dev.alextorres.vegas.desktop.ui.Artwork
 import dev.alextorres.vegas.desktop.ui.Strings
@@ -66,6 +76,8 @@ class BarActions(
     val togglePlayer: (PlayerTab?) -> Unit,
     val openMini: () -> Unit,
     val toggleFullScreen: () -> Unit,
+    val openSleepTimer: () -> Unit,
+    val openEqualizer: () -> Unit,
 )
 
 @Composable
@@ -77,6 +89,7 @@ fun PlayerBar(
     /** The tab on screen; null when the full player is closed. */
     openTab: PlayerTab?,
     fullScreen: Boolean,
+    sleep: SleepState,
     modifier: Modifier = Modifier,
 ) {
     val track = state.current ?: return
@@ -88,6 +101,8 @@ fun PlayerBar(
             .background(MaterialTheme.colorScheme.panel),
     ) {
         val narrow = maxWidth < 1080.dp
+        // Without room for every button, the mini player and full screen go into «Más».
+        val compact = maxWidth < 1240.dp
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 20.dp),
@@ -101,12 +116,20 @@ fun PlayerBar(
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 BarButton(Icons.Rounded.Lyrics, Strings.LYRICS, active = openTab == PlayerTab.LYRICS) { bar.togglePlayer(PlayerTab.LYRICS) }
                 BarButton(Icons.AutoMirrored.Rounded.QueueMusic, Strings.QUEUE, active = openTab == PlayerTab.QUEUE) { bar.togglePlayer(PlayerTab.QUEUE) }
-                BarButton(Icons.Rounded.PictureInPictureAlt, Strings.MINI_PLAYER, onClick = bar.openMini)
-                BarButton(
-                    if (fullScreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                    if (fullScreen) Strings.EXIT_FULL_SCREEN else Strings.FULL_SCREEN,
-                    onClick = bar.toggleFullScreen,
-                )
+                val fullScreenIcon = if (fullScreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen
+                val fullScreenLabel = if (fullScreen) Strings.EXIT_FULL_SCREEN else Strings.FULL_SCREEN
+                if (!compact) {
+                    BarButton(Icons.Rounded.PictureInPictureAlt, Strings.MINI_PLAYER, onClick = bar.openMini)
+                    BarButton(fullScreenIcon, fullScreenLabel, onClick = bar.toggleFullScreen)
+                }
+                MoreMenu(sleep) { item ->
+                    item(Icons.Rounded.Bedtime, Strings.SLEEP_TIMER, Strings.sleepStatus(sleep), bar.openSleepTimer)
+                    item(Icons.Rounded.Equalizer, Strings.EQUALIZER, null, bar.openEqualizer)
+                    if (compact) {
+                        item(Icons.Rounded.PictureInPictureAlt, Strings.MINI_PLAYER, null, bar.openMini)
+                        item(fullScreenIcon, fullScreenLabel, null, bar.toggleFullScreen)
+                    }
+                }
                 BarButton(
                     if (volume == 0f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                     if (volume == 0f) Strings.UNMUTE else Strings.MUTE,
@@ -118,6 +141,36 @@ fun PlayerBar(
                     label = Strings.VOLUME,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.width(if (narrow) 60.dp else 96.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Shows a moon while the sleep timer is running. */
+@Composable
+private fun MoreMenu(
+    sleep: SleepState,
+    items: @Composable (item: @Composable (icon: ImageVector, label: String, note: String?, onClick: () -> Unit) -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val sleeping = sleep != SleepState.Off
+    Box {
+        BarButton(if (sleeping) Icons.Rounded.Bedtime else Icons.Rounded.MoreHoriz, Strings.sleepStatus(sleep) ?: Strings.MORE, tinted = sleeping) { open = true }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            items { icon, label, note, onClick ->
+                DropdownMenuItem(
+                    leadingIcon = { Icon(icon, null) },
+                    text = {
+                        Column {
+                            Text(label)
+                            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onClick()
+                    },
                 )
             }
         }

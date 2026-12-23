@@ -111,6 +111,22 @@ class PlayerControllerTest {
     }
 
     @Test
+    fun stoppingAfterTheSongWaitsAtTheNextOne() {
+        val c = controller()
+        c.playQueue(listOf(track("a"), track("b")), startIndex = 0)
+        var stop = true
+        c.stopAfterSong = { stop.also { stop = false } }
+        engine.positionMs.value = 180_000
+        engine.end()
+        assertEquals(1, c.state.value.index)
+        assertFalse(c.state.value.isPlaying)
+        assertEquals(0L, c.state.value.positionMs)
+        assertEquals(listOf("a"), engine.loads.map { it.first })
+        c.togglePlay()
+        assertEquals("b" to 0L, engine.loads.last())
+    }
+
+    @Test
     fun endOfQueueAppendsRelatedTracks() {
         related = listOf(track("a"), track("x"), track("y"))
         val c = controller()

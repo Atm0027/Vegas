@@ -1,5 +1,7 @@
 package dev.alextorres.vegas.desktop.settings
 
+import dev.alextorres.vegas.desktop.playback.EqualizerPreset
+import dev.alextorres.vegas.desktop.playback.EqualizerSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,6 +23,15 @@ class DesktopSettingsTest {
         assertEquals(true, reloaded.pureBlack)
         assertEquals(0.4f, reloaded.volume, 0.0001f)
         assertEquals(true, reloaded.hideExplicit)
+    }
+
+    @Test
+    fun equalizerAndTrayRoundTrip() {
+        val equalizer = EqualizerSettings(true, EqualizerPreset.BASS.gains)
+        DesktopSettings(file).update { it.copy(equalizer = equalizer, closeToTray = true) }
+        val reloaded = DesktopSettings(file).flow.value
+        assertEquals(equalizer, reloaded.equalizer)
+        assertEquals(true, reloaded.closeToTray)
     }
 
     @Test

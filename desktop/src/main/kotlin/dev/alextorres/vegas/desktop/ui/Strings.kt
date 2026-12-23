@@ -5,6 +5,9 @@
 
 package dev.alextorres.vegas.desktop.ui
 
+import dev.alextorres.vegas.desktop.playback.SleepState
+import kotlin.math.roundToInt
+
 object Strings {
     const val APP_NAME = "Vegas"
     const val HOME = "Inicio"
@@ -160,6 +163,35 @@ object Strings {
     const val ALBUM = "Álbum"
     const val ARTIST = "Artista"
     const val ONLINE_PLAYLIST = "Lista de YouTube Music"
+
+    const val MORE = "Más"
+    const val CLOSE = "Cerrar"
+    const val OPEN_VEGAS = "Abrir Vegas"
+    const val QUIT = "Salir"
+    const val CLOSE_TO_TRAY = "Al cerrar la ventana, seguir junto al reloj"
+    const val CLOSE_TO_TRAY_NOTE = "La música no se corta. Para salir del todo, clic derecho en el icono de Vegas junto al reloj."
+    const val STILL_RUNNING = "Vegas sigue abierto junto al reloj. Para salir, clic derecho en su icono."
+    const val EQUALIZER = "Ecualizador"
+    const val EQUALIZER_OFF = "Apagado"
+    const val EQUALIZER_CUSTOM = "A tu gusto"
+    const val SLEEP_TIMER = "Temporizador de apagado"
+    const val SLEEP_EXPLAIN = "La música se irá apagando y se pondrá en pausa."
+    const val SLEEP_END_OF_SONG = "Al acabar la canción"
+    const val SLEEP_CANCEL = "Quitar temporizador"
+
+    fun minutes(n: Int) = "$n min"
+
+    /** Null when the timer is off. */
+    fun sleepStatus(state: SleepState): String? =
+        when (state) {
+            SleepState.Off -> null
+            SleepState.EndOfSong -> "Se parará al acabar la canción"
+            is SleepState.Running -> if (state.remainingMs <= 60_000) "Se parará en menos de 1 min" else "Se parará en ${(state.remainingMs + 59_999) / 60_000} min"
+        }
+
+    fun frequency(hz: Int) = if (hz >= 1_000) "${hz / 1_000} kHz" else "$hz Hz"
+
+    fun decibels(gain: Float) = gain.roundToInt().let { if (it > 0) "+$it" else "$it" }
 
     fun playItem(name: String) = "Reproducir $name"
 
