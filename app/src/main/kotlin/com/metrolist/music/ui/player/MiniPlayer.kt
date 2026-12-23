@@ -8,12 +8,15 @@
 package com.metrolist.music.ui.player
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -41,11 +44,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,15 +80,17 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
-import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
 import com.metrolist.music.constants.CropAlbumArtKey
@@ -91,11 +99,12 @@ import com.metrolist.music.constants.MiniPlayerHeight
 import com.metrolist.music.constants.SwipeSensitivityKey
 import com.metrolist.music.constants.SwipeThumbnailKey
 import com.metrolist.music.constants.ThumbnailCornerRadius
-import com.metrolist.music.db.entities.ArtistEntity
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.playback.CastConnectionHandler
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.screens.settings.DarkMode
+import com.metrolist.music.ui.theme.LocalBackdrop
+import com.metrolist.music.ui.theme.backdrop
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.utils.joinToArtistString
 import com.metrolist.music.utils.rememberEnumPreference
@@ -128,6 +137,8 @@ class ProgressState(
     private val positionState: MutableLongState,
     private val durationState: MutableLongState,
 ) {
+    val position: LongState get() = positionState
+
     val progress: Float
         get() {
             val duration = durationState.longValue
@@ -269,9 +280,13 @@ private fun NewMiniPlayer(
         }
     }
 
+    val backdrop = LocalBackdrop.current
+    // "Follow theme" is a see-through panel over the background of the app.
+    val overBackdrop = miniPlayerBackground == MiniPlayerBackgroundStyle.DEFAULT
+
     // Memoize colors
     val backgroundColor = when (miniPlayerBackground) {
-        MiniPlayerBackgroundStyle.DEFAULT    -> MaterialTheme.colorScheme.surfaceContainer
+        MiniPlayerBackgroundStyle.DEFAULT    -> backdrop.panel
         MiniPlayerBackgroundStyle.TRANSPARENT -> Color.Black.copy(alpha = 0.25f)
         MiniPlayerBackgroundStyle.BLUR       -> MaterialTheme.colorScheme.surfaceContainer
         MiniPlayerBackgroundStyle.GRADIENT   -> MaterialTheme.colorScheme.surfaceContainer
@@ -366,6 +381,7 @@ private fun NewMiniPlayer(
                     .height(64.dp)
                     .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                     .clip(RoundedCornerShape(32.dp))
+                    .then(if (overBackdrop) Modifier.backdrop(backdrop) else Modifier)
                     .background(color = backgroundColor)
                     .border(1.dp, outlineColor.copy(alpha = 0.3f), RoundedCornerShape(32.dp))
                     .clickable(
@@ -447,6 +463,8 @@ private fun NewMiniPlayer(
                 // Song info - isolated composable
                 NewMiniPlayerSongInfo(
                     mediaMetadata = mediaMetadata,
+                    position = progressState.position,
+                    primaryColor = primaryColor,
                     onSurfaceColor = onSurfaceColor,
                     errorColor = errorColor,
                     modifier = Modifier.weight(1f),
@@ -465,26 +483,26 @@ private fun NewMiniPlayer(
                     Spacer(modifier = Modifier.width(12.dp))
                 }
 
-// Subscribe button - isolated composable
-                mediaMetadata?.artists?.firstOrNull()?.id?.let { artistId ->
-                    SubscribeButton(
-                        artistId = artistId,
-                        metadata = mediaMetadata!!,
-                        primaryColor = primaryColor,
-                        outlineColor = outlineColor,
-                        onSurfaceColor = onSurfaceColor,
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-// Favorite button - isolated composable
-                mediaMetadata?.let { FavoriteButton(
-                    songId = it.id,
-                    errorColor = errorColor,
-                    outlineColor = outlineColor,
-                    onSurfaceColor = onSurfaceColor,
+                MiniPlayerPlayPauseButton(
+                    playbackState = playbackState,
+                    isCasting = isCasting,
+                    castHandler = castHandler,
+                    playerConnection = playerConnection,
+                    containerColor = primaryColor,
+                    contentColor = if (forceLightColors) Color.Black else MaterialTheme.colorScheme.onPrimary,
                 )
+
+                IconButton(
+                    onClick = playerConnection::seekToNext,
+                    enabled = canSkipNext,
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = onSurfaceColor),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.skip_next),
+                        contentDescription = stringResource(R.string.next),
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             }
         }
@@ -559,16 +577,7 @@ private fun NewMiniPlayerPlayButton(
                     .size(40.dp)
                     .clip(CircleShape)
                     .border(1.dp, outlineColor.copy(alpha = 0.3f), CircleShape)
-                    .clickable {
-                        if (isCasting) {
-                            if (castIsPlaying) castHandler?.pause() else castHandler?.play()
-                        } else if (playbackState == Player.STATE_ENDED) {
-                            playerConnection.player.seekTo(0, 0)
-                            playerConnection.player.playWhenReady = true
-                        } else {
-                            playerConnection.togglePlayPause()
-                        }
-                    },
+                    .clickable { togglePlayback(playbackState, isCasting, castIsPlaying, castHandler, playerConnection) },
         ) {
             mediaMetadata?.let { metadata ->
                 val thumbnailUrl =
@@ -617,10 +626,13 @@ private fun NewMiniPlayerPlayButton(
 @Composable
 private fun NewMiniPlayerSongInfo(
     mediaMetadata: MediaMetadata?,
+    position: LongState,
+    primaryColor: Color,
     onSurfaceColor: Color,
     errorColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val lyricLine by rememberCurrentLyricLine(mediaMetadata, position)
     val error by LocalPlayerConnection.current?.error?.collectAsState() ?: remember { mutableStateOf(null) }
 
     Column(
@@ -628,8 +640,18 @@ private fun NewMiniPlayerSongInfo(
         verticalArrangement = Arrangement.Center,
     ) {
         mediaMetadata?.let { metadata ->
+            val artists = metadata.artists.filter { it.name.isNotBlank() }.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name }
+            // While someone sings, the second line is the lyrics and the artist moves next to the title.
             Text(
-                text = metadata.title,
+                text =
+                    buildAnnotatedString {
+                        append(metadata.title)
+                        if (lyricLine != null && artists.isNotEmpty()) {
+                            withStyle(SpanStyle(color = onSurfaceColor.copy(alpha = 0.7f), fontWeight = FontWeight.Normal)) {
+                                append(" · $artists")
+                            }
+                        }
+                    },
                 color = onSurfaceColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -637,19 +659,20 @@ private fun NewMiniPlayerSongInfo(
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
             )
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (metadata.explicit) MIcon.Explicit()
-                 if (metadata.artists.any { it.name.isNotBlank() }) {
-                     Text(
-                         text = metadata.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name },
-                         color = onSurfaceColor.copy(alpha = 0.7f),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (metadata.explicit && lyricLine == null) MIcon.Explicit()
+                AnimatedContent(
+                    targetState = lyricLine,
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                    label = "miniPlayerLyrics",
+                ) { line ->
+                    Text(
+                        text = line ?: artists,
+                        color = if (line != null) primaryColor else onSurfaceColor.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -672,94 +695,51 @@ private fun NewMiniPlayerSongInfo(
 // ============================================================================
 
 @Composable
-private fun SubscribeButton(
-    artistId: String,
-    metadata: MediaMetadata,
-    primaryColor: Color,
-    outlineColor: Color,
-    onSurfaceColor: Color,
+private fun MiniPlayerPlayPauseButton(
+    playbackState: Int,
+    isCasting: Boolean,
+    castHandler: CastConnectionHandler?,
+    playerConnection: PlayerConnection,
+    containerColor: Color,
+    contentColor: Color,
 ) {
-    val database = LocalDatabase.current
-    val libraryArtist by database.artist(artistId).collectAsStateWithLifecycle(initialValue = null)
-    val isSubscribed = libraryArtist?.artist?.bookmarkedAt != null
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
+    val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
 
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 1.dp,
-                    color = if (isSubscribed) primaryColor.copy(alpha = 0.5f) else outlineColor.copy(alpha = 0.3f),
-                    shape = CircleShape,
-                ).background(
-                    color = if (isSubscribed) primaryColor.copy(alpha = 0.1f) else Color.Transparent,
-                    shape = CircleShape,
-                ).clickable {
-                    database.transaction {
-                        val artist = libraryArtist?.artist
-                        if (artist != null) {
-                            update(artist.toggleLike())
-                        } else {
-                            metadata.artists.firstOrNull()?.let { artistInfo ->
-                                insert(
-                                    ArtistEntity(
-                                        id = artistInfo.id ?: "",
-                                        name = artistInfo.name,
-                                        channelId = null,
-                                        thumbnailUrl = null,
-                                    ).toggleLike(),
-                                )
-                            }
-                        }
-                    }
-                },
+    FilledIconButton(
+        onClick = { togglePlayback(playbackState, isCasting, castIsPlaying, castHandler, playerConnection) },
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor, contentColor = contentColor),
+        modifier = Modifier.size(40.dp),
     ) {
         Icon(
-            painter = painterResource(if (isSubscribed) R.drawable.subscribed else R.drawable.subscribe),
-            contentDescription = null,
-            tint = if (isSubscribed) primaryColor else onSurfaceColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(20.dp),
+            painter =
+                painterResource(
+                    when {
+                        effectiveIsPlaying -> R.drawable.pause
+                        playbackState == Player.STATE_ENDED -> R.drawable.replay
+                        else -> R.drawable.play
+                    },
+                ),
+            contentDescription = stringResource(if (effectiveIsPlaying) R.string.player_pause else R.string.play),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
 
-@Composable
-private fun FavoriteButton(
-    songId: String,
-    errorColor: Color,
-    outlineColor: Color,
-    onSurfaceColor: Color,
+private fun togglePlayback(
+    playbackState: Int,
+    isCasting: Boolean,
+    castIsPlaying: Boolean,
+    castHandler: CastConnectionHandler?,
+    playerConnection: PlayerConnection,
 ) {
-    val database = LocalDatabase.current
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val librarySong by database.song(songId).collectAsStateWithLifecycle(initialValue = null)
-    // For episodes, show saved state (inLibrary); for songs, show liked state
-    val isEpisode = librarySong?.song?.isEpisode == true
-    val isLiked = if (isEpisode) librarySong?.song?.inLibrary != null else librarySong?.song?.liked == true
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 1.dp,
-                    color = if (isLiked) errorColor.copy(alpha = 0.5f) else outlineColor.copy(alpha = 0.3f),
-                    shape = CircleShape,
-                ).background(
-                    color = if (isLiked) errorColor.copy(alpha = 0.1f) else Color.Transparent,
-                    shape = CircleShape,
-                ).clickable { playerConnection.service.toggleLike() },
-    ) {
-        Icon(
-            painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-            contentDescription = null,
-            tint = if (isLiked) errorColor else onSurfaceColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(20.dp),
-        )
+    if (isCasting) {
+        if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+    } else if (playbackState == Player.STATE_ENDED) {
+        playerConnection.player.seekTo(0, 0)
+        playerConnection.player.playWhenReady = true
+    } else {
+        playerConnection.togglePlayPause()
     }
 }

@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,6 +48,7 @@ import com.metrolist.innertube.utils.parseCookieString
 import com.metrolist.music.R
 import com.metrolist.music.constants.PlaybackAccountAlwaysKey
 import com.metrolist.music.constants.PlaybackAccountPremiumKey
+import com.metrolist.music.ui.component.TopAppBar
 import com.metrolist.music.utils.PlaybackAccountStore
 import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.utils.safeDataStoreEdit

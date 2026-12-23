@@ -54,7 +54,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -82,6 +81,8 @@ import com.metrolist.music.R
 import com.metrolist.music.importer.AndroidImporter
 import com.metrolist.music.importer.ImportReport
 import com.metrolist.music.importer.SpotifyState
+import com.metrolist.music.ui.component.TopAppBar
+import com.metrolist.music.ui.theme.backdrop
 import com.metrolist.music.utils.makeTimeString
 import com.metrolist.music.viewmodels.ImportPhase
 import com.metrolist.music.viewmodels.ImportViewModel
@@ -388,7 +389,7 @@ private fun ColumnScope.SpotifyConnect(viewModel: ImportViewModel) {
             Column(
                 Modifier
                     .matchParentSize()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .backdrop()
                     // Touches stay on Vegas' screen and never reach the hidden page.
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
             ) {

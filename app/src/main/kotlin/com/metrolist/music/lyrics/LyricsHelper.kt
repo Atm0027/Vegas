@@ -45,6 +45,8 @@ constructor(
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
 
+    fun isOnline(): Boolean = runCatching { networkConnectivity.isCurrentlyConnected() }.getOrDefault(true)
+
     suspend fun getLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {
         currentLyricsJob?.cancel()
 

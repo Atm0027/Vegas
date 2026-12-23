@@ -1001,4 +1001,10 @@
     <string name="wrapped_mute">Mute</string>
     <string name="wrapped_open">Open Wrapped</string>
     <string name="wrapped_see_you">See you in Vegas Wrapped %d</string>
+    <string name="good_morning">Good morning</string>
+    <string name="good_afternoon">Good afternoon</string>
+    <string name="good_evening">Good evening</string>
+    <string name="something_random">Something random</string>
+    <string name="play_item">Play %s</string>
+    <string name="sleep_timer_short">Sleep</string>
 </resources>

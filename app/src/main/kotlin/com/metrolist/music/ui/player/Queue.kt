@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,10 +42,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
@@ -91,6 +95,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,6 +123,8 @@ import com.metrolist.music.ui.component.MediaMetadataListItem
 import com.metrolist.music.ui.menu.PlayerMenu
 import com.metrolist.music.ui.menu.QueueMenu
 import com.metrolist.music.ui.menu.SelectionMediaMetadataMenu
+import com.metrolist.music.ui.theme.LocalBackdrop
+import com.metrolist.music.ui.theme.backdrop
 import com.metrolist.music.ui.utils.ShowMediaInfo
 import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.makeTimeString
@@ -137,6 +144,7 @@ import com.metrolist.music.constants.SleepTimerFadeOutKey
 import com.metrolist.music.constants.SleepTimerStopAfterCurrentSongKey
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.Button
+import androidx.annotation.DrawableRes
 
 
 @SuppressLint("UnrememberedMutableState")
@@ -146,7 +154,6 @@ fun Queue(
     state: BottomSheetState,
     playerBottomSheetState: BottomSheetState,
     modifier: Modifier = Modifier,
-    background: Color,
     onBackgroundColor: Color,
     TextBackgroundColor: Color,
     textButtonColor: Color,
@@ -252,53 +259,46 @@ fun Queue(
             Box(Modifier.fillMaxSize().background(Color.Unspecified))
         },
         collapsedContent = {
-            // New design
+            val tabsColor = if (playerBackground == PlayerBackgroundStyle.DEFAULT) LocalBackdrop.current.panel else Color.Black.copy(alpha = 0.36f)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
                     Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 24.dp, vertical = 4.dp)
+                        .widthIn(max = 480.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 30.dp, vertical = 12.dp)
-                        .windowInsetsPadding(
-                            WindowInsets.systemBars.only(
-                                WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
-                            ),
-                        ),
+                        .height(52.dp)
+                        .clip(CircleShape)
+                        .background(tabsColor)
+                        .padding(4.dp),
             ) {
-                val buttonSize = 42.dp
-                val iconSize = 24.dp
-                val queueShape =
-                    RoundedCornerShape(
-                        topStart = 50.dp,
-                        bottomStart = 50.dp,
-                        topEnd = 3.dp,
-                        bottomEnd = 3.dp,
-                    )
-                val middleShape = RoundedCornerShape(3.dp)
-                val repeatShape =
-                    RoundedCornerShape(
-                        topStart = 3.dp,
-                        bottomStart = 3.dp,
-                        topEnd = 50.dp,
-                        bottomEnd = 50.dp,
-                    )
-
-                PlayerQueueButton(
-                    icon = R.drawable.queue_music,
-                    onClick = { state.expandSoft() },
-                    isActive = false,
-                    shape = queueShape,
-                    modifier = Modifier.size(buttonSize),
-                    textButtonColor = textButtonColor,
-                    iconButtonColor = iconButtonColor,
-                    iconSize = iconSize,
-                    textBackgroundColor = TextBackgroundColor,
-                    playerBackground = playerBackground,
+                PlayerTab(
+                    icon = R.drawable.lyrics,
+                    text = stringResource(R.string.lyrics),
+                    isActive = showInlineLyrics,
+                    activeColor = textButtonColor,
+                    onActiveColor = iconButtonColor,
+                    color = TextBackgroundColor,
+                    onClick = onToggleLyrics,
                 )
-
-                PlayerQueueButton(
+                PlayerTab(
+                    icon = R.drawable.queue_music,
+                    text = stringResource(R.string.queue),
+                    isActive = false,
+                    activeColor = textButtonColor,
+                    onActiveColor = iconButtonColor,
+                    color = TextBackgroundColor,
+                    onClick = { state.expandSoft() },
+                )
+                PlayerTab(
                     icon = R.drawable.bedtime,
+                    text = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft) else stringResource(R.string.sleep_timer_short),
+                    isActive = sleepTimerEnabled,
+                    activeColor = textButtonColor,
+                    onActiveColor = iconButtonColor,
+                    color = TextBackgroundColor,
                     onClick = {
                         if (sleepTimerEnabled) {
                             playerConnection.service.sleepTimer?.clear()
@@ -306,101 +306,8 @@ fun Queue(
                             showSleepTimerDialog = true
                         }
                     },
-                    isActive = sleepTimerEnabled,
-                    shape = middleShape,
-                    modifier = Modifier.size(buttonSize),
-                    textButtonColor = textButtonColor,
-                    iconButtonColor = iconButtonColor,
-                    text = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft) else null,
-                    iconSize = iconSize,
-                    textBackgroundColor = TextBackgroundColor,
-                    playerBackground = playerBackground,
                 )
-
-                val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
-                PlayerQueueButton(
-                    icon = R.drawable.shuffle,
-                    onClick = {
-                        playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
-                    },
-                    isActive = shuffleModeEnabled,
-                    shape = middleShape,
-                    modifier = Modifier.size(buttonSize),
-                    textButtonColor = textButtonColor,
-                    iconButtonColor = iconButtonColor,
-                    iconSize = iconSize,
-                    textBackgroundColor = TextBackgroundColor,
-                    playerBackground = playerBackground,
-                )
-
-                PlayerQueueButton(
-                    icon = R.drawable.lyrics,
-                    onClick = { onToggleLyrics() },
-                    isActive = showInlineLyrics,
-                    shape = middleShape,
-                    modifier = Modifier.size(buttonSize),
-                    textButtonColor = textButtonColor,
-                    iconButtonColor = iconButtonColor,
-                    iconSize = iconSize,
-                    textBackgroundColor = TextBackgroundColor,
-                    playerBackground = playerBackground,
-                )
-
-                PlayerQueueButton(
-                    icon =
-                        when (repeatMode) {
-                            Player.REPEAT_MODE_ALL -> R.drawable.repeat
-                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                            else -> R.drawable.repeat
-                        },
-                    onClick = {
-                        playerConnection.player.toggleRepeatMode()
-                    },
-                    isActive = repeatMode != Player.REPEAT_MODE_OFF,
-                    shape = repeatShape,
-                    modifier = Modifier.size(buttonSize),
-                    textButtonColor = textButtonColor,
-                    iconButtonColor = iconButtonColor,
-                    iconSize = iconSize,
-                    textBackgroundColor = TextBackgroundColor,
-                    playerBackground = playerBackground,
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                Box(
-                    modifier =
-                        Modifier
-                            .size(buttonSize)
-                            .clip(CircleShape)
-                            .background(textButtonColor)
-                            .clickable {
-                                menuState.show {
-                                    PlayerMenu(
-                                        mediaMetadata = mediaMetadata,
-                                        playerBottomSheetState = playerBottomSheetState,
-                                        onShowDetailsDialog = {
-                                            mediaMetadata?.id?.let {
-                                                bottomSheetPageState.show {
-                                                    ShowMediaInfo(it)
-                                                }
-                                            }
-                                        },
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.more_vert),
-                        contentDescription = null,
-                        modifier = Modifier.size(iconSize),
-                        tint = iconButtonColor,
-                    )
-                }
             }
-        
 
             if (showSleepTimerDialog) {
                 ActionPromptDialog(
@@ -609,7 +516,7 @@ fun Queue(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(background),
+                    .backdrop(),
         ) {
             LazyColumn(
                 state = lazyListState,
@@ -639,7 +546,7 @@ fun Queue(
                     ReorderableItem(
                         state = reorderableState,
                         key = window.uid.hashCode(),
-                    ) {
+                    ) { isDragging ->
                         val currentItem by rememberUpdatedState(window)
                         val isActive = window.uid == currentPlayingUid
                         val dismissBoxState =
@@ -750,7 +657,8 @@ fun Queue(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .background(background)
+                                            // Only opaque while it moves over the other rows.
+                                            .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
                                             .combinedClickable(
                                                 onClick = {
                                                     if (inSelectMode) {
@@ -895,15 +803,8 @@ fun Queue(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
                     ) { }
-                    .background(
-                        if (pureBlack) {
-                            Color.Black
-                        } else {
-                            MaterialTheme.colorScheme
-                                .secondaryContainer
-                                .copy(alpha = 0.90f)
-                        },
-                    ).windowInsetsPadding(
+                    .backdrop()
+                    .background(if (pureBlack) Color.Transparent else LocalBackdrop.current.panel).windowInsetsPadding(
                         WindowInsets.systemBars
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     ),
@@ -1041,15 +942,8 @@ fun Queue(
         Box(
             modifier =
                 Modifier
-                    .background(
-                        if (pureBlack) {
-                            Color.Black
-                        } else {
-                            MaterialTheme.colorScheme
-                                .secondaryContainer
-                                .copy(alpha = 0.90f)
-                        },
-                    ).fillMaxWidth()
+                    .backdrop()
+                    .background(if (pureBlack) Color.Transparent else LocalBackdrop.current.panel).fillMaxWidth()
                     .height(
                         ListItemHeight +
                             WindowInsets.systemBars
@@ -1129,80 +1023,40 @@ fun Queue(
 }
 
 @Composable
-private fun PlayerQueueButton(
-    icon: Int,
-    onClick: () -> Unit,
+private fun RowScope.PlayerTab(
+    @DrawableRes icon: Int,
+    text: String,
     isActive: Boolean,
-    enabled: Boolean = true,
-    shape: RoundedCornerShape,
-    modifier: Modifier = Modifier,
-    text: String? = null,
-    textButtonColor: Color,
-    iconButtonColor: Color,
-    iconSize: androidx.compose.ui.unit.Dp,
-    textBackgroundColor: Color,
-    playerBackground: PlayerBackgroundStyle,
+    activeColor: Color,
+    onActiveColor: Color,
+    color: Color,
+    onClick: () -> Unit,
 ) {
-    val buttonModifier =
-        Modifier
-            .clip(shape)
-            .clickable(enabled = enabled, onClick = onClick)
-
-    val alphaFactor = if (enabled) 1f else 0.35f
-
-    val appliedModifier =
-        if (isActive) {
-            modifier.then(buttonModifier.background(textButtonColor)).alpha(alphaFactor)
-        } else {
-            modifier
-                .then(
-                    buttonModifier.border(
-                        width = 1.dp,
-                        color = textButtonColor.copy(alpha = 0.3f),
-                        shape = shape,
-                    ),
-                ).alpha(alphaFactor)
-        }
-
-    Box(
-        modifier = appliedModifier,
-        contentAlignment = Alignment.Center,
+    val contentColor = if (isActive) onActiveColor else color
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(if (isActive) activeColor else Color.Transparent)
+                .toggleable(value = isActive, role = Role.Button, onValueChange = { onClick() })
+                .padding(horizontal = 8.dp),
     ) {
-        if (text != null) {
-            Text(
-                text = text,
-                color = iconButtonColor.copy(alpha = if (enabled) 1f else 0.6f),
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .basicMarquee(),
-            )
-        } else {
-            val baseTint =
-                if (isActive) {
-                    iconButtonColor
-                } else {
-                    when (playerBackground) {
-                        PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> {
-                            Color.White
-                        }
-
-                        PlayerBackgroundStyle.DEFAULT -> {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                        }
-                    }
-                }
-            val finalTint = if (enabled) baseTint else baseTint.copy(alpha = 0.5f)
-            Icon(
-                painter = painterResource(id = icon),
-                contentDescription = null,
-                modifier = Modifier.size(iconSize),
-                tint = finalTint,
-            )
-        }
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = text,
+            color = contentColor,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
