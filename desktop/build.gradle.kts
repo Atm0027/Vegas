@@ -13,6 +13,8 @@ kotlin {
     jvmToolchain(21)
     sourceSets.main {
         kotlin.srcDir("../innertube/src/main/kotlin")
+        // The phone's LRCLIB client is plain Kotlin: same lyrics search on both.
+        kotlin.srcDir("../app/src/main/kotlin/com/metrolist/lrclib")
     }
 }
 

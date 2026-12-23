@@ -1,5 +1,5 @@
 /**
- * Vegas desktop: a back stack per rail destination, like the phone's bottom navigation.
+ * Vegas desktop: a back stack per side panel destination, like the phone's bottom navigation.
  * Licensed under GPL-3.0
  */
 
@@ -33,20 +33,24 @@ class Navigator {
     private val stack = ArrayDeque<Screen>(listOf(Screen.Home))
     private val _current = MutableStateFlow<Screen>(Screen.Home)
     private val _destination = MutableStateFlow(Destination.HOME)
+    private val _canGoBack = MutableStateFlow(false)
 
     val current: StateFlow<Screen> = _current.asStateFlow()
     val destination: StateFlow<Destination> = _destination.asStateFlow()
 
+    /** Whether back() has somewhere to go. */
+    val canGoBack: StateFlow<Boolean> get() = _canGoBack.asStateFlow()
+
     fun open(screen: Screen) {
         if (stack.last() == screen) return
         stack.addLast(screen)
-        _current.value = screen
+        publish()
     }
 
     fun back(): Boolean {
         if (stack.size <= 1) return false
         stack.removeLast()
-        _current.value = stack.last()
+        publish()
         return true
     }
 
@@ -54,7 +58,12 @@ class Navigator {
         stack.clear()
         stack.addLast(destination.root())
         _destination.value = destination
+        publish()
+    }
+
+    private fun publish() {
         _current.value = stack.last()
+        _canGoBack.value = stack.size > 1
     }
 
     private fun Destination.root(): Screen =

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -33,13 +32,13 @@ import dev.alextorres.vegas.desktop.ui.Strings
 fun SettingsScreen() {
     val settings = LocalVegas.current.settings
     val prefs by settings.flow.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 720.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding).widthIn(max = 720.dp)) {
         Text(Strings.SETTINGS, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(Strings.AUDIO_QUALITY, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(AudioQualitySetting.HIGH to Strings.QUALITY_HIGH, AudioQualitySetting.AUTO to Strings.QUALITY_AUTO, AudioQualitySetting.LOW to Strings.QUALITY_LOW)
                 .forEach { (q, label) ->
-                    FilterChip(selected = prefs.audioQuality == q, onClick = { settings.update { it.copy(audioQuality = q) } }, label = { Text(label) })
+                    ChoiceChip(label, selected = prefs.audioQuality == q) { settings.update { it.copy(audioQuality = q) } }
                 }
         }
         Toggle(Strings.DYNAMIC_COLOR, prefs.dynamicColor) { v -> settings.update { it.copy(dynamicColor = v) } }

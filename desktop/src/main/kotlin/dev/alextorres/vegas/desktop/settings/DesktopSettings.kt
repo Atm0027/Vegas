@@ -19,6 +19,9 @@ enum class AudioQualitySetting { AUTO, HIGH, LOW }
 @Serializable
 data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int, val maximized: Boolean)
 
+@Serializable
+data class WindowSpot(val x: Int, val y: Int)
+
 class DesktopSettings(private val file: Path) {
     @Serializable
     data class Values(
@@ -33,6 +36,10 @@ class DesktopSettings(private val file: Path) {
         val skipSilence: Boolean = false,
         /** Where downloads go; null means Música\Vegas. Not synced: each device decides. */
         val downloadDir: String? = null,
+        /** The side panel shows only artwork. */
+        val sidebarCollapsed: Boolean = false,
+        /** Where the mini player was left; null puts it in the bottom right corner. */
+        val miniPosition: WindowSpot? = null,
     )
 
     private val json = Json {

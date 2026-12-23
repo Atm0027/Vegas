@@ -40,6 +40,7 @@ import dev.alextorres.vegas.desktop.db.Library
 import dev.alextorres.vegas.desktop.playback.Track
 import dev.alextorres.vegas.desktop.ui.Artwork
 import dev.alextorres.vegas.desktop.ui.Strings
+import dev.alextorres.vegas.desktop.ui.typingField
 import kotlinx.coroutines.launch
 
 @Composable
@@ -51,7 +52,7 @@ fun TextInputDialog(title: String, initial: String, confirm: String, onDismiss: 
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(Strings.PLAYLIST_NAME) }, modifier = Modifier.focusRequester(focus))
+            OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(Strings.PLAYLIST_NAME) }, modifier = Modifier.focusRequester(focus).typingField())
         },
         confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.CANCEL) } },

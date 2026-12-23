@@ -24,6 +24,8 @@ App de escritorio de Vegas (módulo `:desktop`): Kotlin/JVM + Compose Multiplatf
 | `vegas.db` | Tus listas (base SQLite) |
 | `settings.json` | Ajustes y tamaño de la ventana |
 | `queue.json` | La cola, para seguir donde lo dejaste |
+| `recents.json` | Lo que más pones, para los accesos rápidos de Inicio |
+| `lyrics\` | Letras ya encontradas, también sirven sin conexión |
 | `downloads-tmp\` | Descargas a medias (se reanudan solas) |
 | `crashes\` | Los 5 últimos informes de error, si los hay |
 | `control.token` | La clave con la que JARVIS controla Vegas (solo la lee tu usuario) |
@@ -31,6 +33,25 @@ App de escritorio de Vegas (módulo `:desktop`): Kotlin/JVM + Compose Multiplatf
 | `vegas.lock` | Evita que se abran dos Vegas a la vez |
 
 Desinstalar la app no borra estos datos.
+
+## La ventana
+
+- **Panel lateral:** secciones y tus listas. Se pliega con su botón, y también por sí solo cuando la ventana es estrecha.
+- **Inicio:** seis accesos rápidos a lo que más pones (cada escucha suma y pierde la mitad de su peso cada dos semanas). Los huecos se rellenan con tus listas.
+- **Color:** el fondo sale de la carátula. «Color según la carátula» y «Negro puro», en Ajustes, lo cambian. En Windows 11 la barra de título lleva el mismo color.
+- **Letra:** se busca en LRCLIB, como en el móvil, y si no está, en YouTube Music (sin tiempos). Un clic en una línea salta a ella.
+- **Minirreproductor:** una ventana pequeña siempre encima de las demás. Al abrirlo se minimiza Vegas; al volver a Vegas se cierra. Recuerda dónde lo dejaste.
+
+| Tecla | Qué hace |
+|---|---|
+| Espacio | Reproducir o pausar |
+| M | Silenciar |
+| Ctrl+F | Ir al buscador |
+| F11 | Pantalla completa |
+| Esc | Cerrar el reproductor grande o salir de pantalla completa |
+| Alt+← | Atrás |
+
+Espacio y M no hacen nada de esto mientras escribes.
 
 ## Cómo funciona por dentro
 
