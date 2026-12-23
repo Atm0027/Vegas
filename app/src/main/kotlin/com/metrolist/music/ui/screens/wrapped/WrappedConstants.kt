@@ -24,7 +24,11 @@ object WrappedPeriod {
 
     fun to(year: Int): LocalDateTime = LocalDateTime.of(year, 12, 31, 23, 59, 59)
 
-    fun playlistName(year: Int): String = "Vegas Wrapped $year"
+    private const val PLAYLIST_NAME = "Vegas Wrapped "
+
+    fun playlistName(year: Int?): String = PLAYLIST_NAME + (year ?: "")
+
+    fun yearOf(playlistName: String): Int? = playlistName.removePrefix(PLAYLIST_NAME).toIntOrNull()?.takeIf { playlistName(it) == playlistName }
 
     val currentYear: Int get() = yearFor(LocalDate.now())
 }

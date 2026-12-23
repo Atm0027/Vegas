@@ -17,6 +17,23 @@ import java.nio.file.StandardCopyOption
 
 enum class AudioQualitySetting { AUTO, HIGH, LOW }
 
+/** The color of the Vegas icon in the window and next to the clock. */
+enum class IconColor(private val file: String) {
+    CORAL("coral"),
+    RED("rojo"),
+    VIOLET("violeta"),
+    BLUE("azul"),
+    TURQUOISE("turquesa"),
+    GREEN("verde"),
+    WHITE("blanco"),
+    ;
+
+    val image get() = "vegas-$file.png"
+
+    /** Drawn without the grooves, which turn to mush at 16 or 32 pixels. */
+    val smallImage get() = "vegas-$file-small.png"
+}
+
 @Serializable
 data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int, val maximized: Boolean)
 
@@ -44,6 +61,8 @@ class DesktopSettings(private val file: Path) {
         /** The window's X hides Vegas next to the clock instead of quitting. */
         val closeToTray: Boolean = false,
         val equalizer: EqualizerSettings = EqualizerSettings(),
+        /** Not synced: each device decides. */
+        val iconColor: IconColor = IconColor.CORAL,
     )
 
     private val json = Json {

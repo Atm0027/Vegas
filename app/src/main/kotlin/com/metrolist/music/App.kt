@@ -30,11 +30,13 @@ import com.metrolist.kugou.KuGou
 import com.metrolist.lastfm.LastFM
 import com.metrolist.music.BuildConfig
 import com.metrolist.music.constants.*
+import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.di.ApplicationScope
 import com.metrolist.music.extensions.toEnum
 import com.metrolist.music.extensions.toInetSocketAddress
 import com.metrolist.music.offline.LegacyDownloadMigration
 import com.metrolist.music.offline.OfflineSync
+import com.metrolist.music.ui.screens.wrapped.WrappedCover
 import com.metrolist.music.utils.CrashHandler
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.InnerTubeXPlayer
@@ -78,6 +80,9 @@ class App :
     @Inject
     lateinit var legacyDownloadMigration: LegacyDownloadMigration
 
+    @Inject
+    lateinit var database: dagger.Lazy<MusicDatabase>
+
     override fun onCreate() {
         super.onCreate()
 
@@ -108,6 +113,11 @@ class App :
             }
         }
         offlineSync.start(applicationScope)
+
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { WrappedCover.refreshSaved(this@App, database.get()) }
+                .onFailure { Timber.w(it, "Could not redraw the Wrapped covers") }
+        }
 
         // Pre-read Coil cache size on background to avoid runBlocking in newImageLoader
         applicationScope.launch(Dispatchers.IO) {

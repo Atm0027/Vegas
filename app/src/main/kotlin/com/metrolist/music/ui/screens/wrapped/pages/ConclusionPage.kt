@@ -37,7 +37,7 @@ fun ConclusionPage(onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_vegas_foreground),
+                painter = painterResource(id = R.drawable.ic_vegas_monochrome),
                 contentDescription = stringResource(R.string.wrapped_logo_content_description),
                 modifier = Modifier.size(96.dp),
                 tint = Color.White

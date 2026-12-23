@@ -114,4 +114,11 @@ class WrappedStartPositionTest {
         assertEquals(15_000L, start(60_000L))
         assertEquals(30_000L, start(-1L))
     }
+
+    @Test
+    fun readsTheYearBackFromThePlaylistName() {
+        assertEquals(2026, WrappedPeriod.yearOf(WrappedPeriod.playlistName(2026)))
+        assertNull(WrappedPeriod.yearOf("Vegas Wrapped de Ana"))
+        assertNull(WrappedPeriod.yearOf("2026"))
+    }
 }

@@ -1282,6 +1282,9 @@ interface DatabaseDao {
         playlistIds.forEachIndexed { index, id -> setPlaylistCustomOrder(id, index) }
     }
 
+    @Query("SELECT * FROM playlist WHERE name LIKE :prefix || '%' AND thumbnailUrl LIKE 'file:%'")
+    suspend fun playlistsWithSavedCover(prefix: String): List<PlaylistEntity>
+
     @Transaction
     @Query("SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE id = :playlistId")
     fun playlist(playlistId: String): Flow<Playlist?>

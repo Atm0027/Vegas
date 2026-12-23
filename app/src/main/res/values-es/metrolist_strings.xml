@@ -900,6 +900,15 @@
     <string name="mode_light">Claro</string>
     <string name="mode_dark">Oscuro</string>
     <string name="pure_black_desc">Fondo negro, sin los colores de la carátula. Solo en modo oscuro.</string>
+    <string name="app_icon">Icono de la app</string>
+    <string name="app_icon_note">Color del icono de Vegas en el móvil. Puede tardar unos segundos en verse en la pantalla de inicio.</string>
+    <string name="app_icon_coral">Coral</string>
+    <string name="app_icon_red">Rojo</string>
+    <string name="app_icon_violet">Violeta</string>
+    <string name="app_icon_blue">Azul</string>
+    <string name="app_icon_turquoise">Turquesa</string>
+    <string name="app_icon_green">Verde</string>
+    <string name="app_icon_white">Blanco</string>
     <string name="theme_colors">Tema y colores</string>
     <string name="theme_mode">Modo</string>
     <string name="color_palette">Color</string>

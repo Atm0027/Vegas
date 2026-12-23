@@ -90,7 +90,7 @@ fun WrappedSummaryPage() {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    painterResource(R.drawable.ic_vegas_foreground),
+                    painterResource(R.drawable.ic_vegas_monochrome),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(36.dp),
