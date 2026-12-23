@@ -96,6 +96,7 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.CropAlbumArtKey
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.MiniPlayerHeight
+import com.metrolist.music.constants.MiniPlayerLyricsKey
 import com.metrolist.music.constants.SwipeSensitivityKey
 import com.metrolist.music.constants.SwipeThumbnailKey
 import com.metrolist.music.constants.ThumbnailCornerRadius
@@ -632,7 +633,8 @@ private fun NewMiniPlayerSongInfo(
     errorColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val lyricLine by rememberCurrentLyricLine(mediaMetadata, position)
+    val showLyrics by rememberPreference(MiniPlayerLyricsKey, defaultValue = true)
+    val lyricLine by rememberCurrentLyricLine(mediaMetadata.takeIf { showLyrics }, position)
     val error by LocalPlayerConnection.current?.error?.collectAsState() ?: remember { mutableStateOf(null) }
 
     Column(

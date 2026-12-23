@@ -1007,4 +1007,12 @@
     <string name="something_random">Something random</string>
     <string name="play_item">Play %s</string>
     <string name="sleep_timer_short">Sleep</string>
+    <string name="app_background_style">App background</string>
+    <string name="cover_colors_desc">The whole app takes the colors of the song that is playing</string>
+    <string name="mini_player_lyrics">Lyrics in the mini player</string>
+    <string name="mini_player_lyrics_desc">Shows the line being sung. It looks for the lyrics of each song, which uses a little data.</string>
+    <string name="mode_system">System</string>
+    <string name="mode_light">Light</string>
+    <string name="mode_dark">Dark</string>
+    <string name="pure_black_desc">Black background, without the colors of the cover. Only in dark mode.</string>
 </resources>

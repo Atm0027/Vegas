@@ -892,4 +892,16 @@
     <string name="something_random">Algo al azar</string>
     <string name="play_item">Reproducir %s</string>
     <string name="sleep_timer_short">Dormir</string>
+    <string name="app_background_style">Fondo de la app</string>
+    <string name="cover_colors_desc">Toda la app toma los colores de la canción que suena</string>
+    <string name="mini_player_lyrics">Letra en el minirreproductor</string>
+    <string name="mini_player_lyrics_desc">Muestra la frase que se está cantando. Busca la letra de cada canción, y eso gasta unos pocos datos.</string>
+    <string name="mode_system">Sistema</string>
+    <string name="mode_light">Claro</string>
+    <string name="mode_dark">Oscuro</string>
+    <string name="pure_black_desc">Fondo negro, sin los colores de la carátula. Solo en modo oscuro.</string>
+    <string name="theme_colors">Tema y colores</string>
+    <string name="theme_mode">Modo</string>
+    <string name="color_palette">Color</string>
+    <string name="theme_desc">Claro, oscuro, negro puro y color de la app</string>
 </resources>

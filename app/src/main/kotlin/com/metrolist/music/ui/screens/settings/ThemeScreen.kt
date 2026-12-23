@@ -2,17 +2,10 @@ package com.metrolist.music.ui.screens.settings
 
 import android.content.res.Configuration
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,10 +27,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -46,6 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -65,20 +62,27 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
+import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.R
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.DynamicThemeKey
 import com.metrolist.music.constants.PureBlackKey
 import com.metrolist.music.constants.SelectedThemeColorKey
 import com.metrolist.music.ui.component.TopAppBar
+import com.metrolist.music.ui.theme.BackdropHues
 import com.metrolist.music.ui.theme.DefaultThemeColor
+import com.metrolist.music.ui.theme.LocalBackdrop
 import com.metrolist.music.ui.theme.MetrolistTheme
+import com.metrolist.music.ui.theme.backdrop
+import com.metrolist.music.ui.theme.rememberBackdropState
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
 
@@ -187,25 +191,25 @@ fun PortraitThemeLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(innerPadding),
+            .padding(innerPadding)
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.weight(1f))
-
         Box(
             modifier = Modifier
                 .width(120.dp)
                 .height(240.dp),
             contentAlignment = Alignment.Center
         ) {
-            ThemeMockupPortrait(
+            ThemeMockup(
                 darkMode = darkMode,
                 pureBlack = pureBlack,
                 themeColor = selectedThemeColor
             )
         }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         ThemeControls(
             darkMode = darkMode,
@@ -215,8 +219,6 @@ fun PortraitThemeLayout(
             selectedThemeColor = selectedThemeColor,
             onSelectedThemeColorChange = onSelectedThemeColorChange
         )
-
-        Spacer(modifier = Modifier.height(120.dp))
     }
 }
 
@@ -234,6 +236,7 @@ fun LandscapeThemeLayout(
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding)
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
     ) {
         Column(
             modifier = Modifier
@@ -252,7 +255,8 @@ fun LandscapeThemeLayout(
                 ThemeMockup(
                     darkMode = darkMode,
                     pureBlack = pureBlack,
-                    themeColor = selectedThemeColor
+                    themeColor = selectedThemeColor,
+                    modifier = Modifier.aspectRatio(9f / 18f),
                 )
             }
         }
@@ -272,8 +276,6 @@ fun LandscapeThemeLayout(
                 selectedThemeColor = selectedThemeColor,
                 onSelectedThemeColorChange = onSelectedThemeColorChange
             )
-
-            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 }
@@ -293,9 +295,9 @@ fun ThemeControls(
             .padding(horizontal = 16.dp),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = LocalBackdrop.current.tile
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -308,67 +310,39 @@ fun ThemeControls(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf(DarkMode.AUTO, DarkMode.OFF, DarkMode.ON).forEach { mode ->
+                        ModeOption(
+                            mode = mode,
+                            isSelected = darkMode == mode,
+                            onClick = { onDarkModeChange(mode) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .toggleable(value = pureBlack, role = Role.Switch, onValueChange = onPureBlackChange)
+                            .padding(vertical = 4.dp),
                 ) {
-                    // System mode (AUTO)
-                    ModeCircle(
-                        darkMode = darkMode,
-                        pureBlack = pureBlack,
-                        targetMode = DarkMode.AUTO,
-                        targetPureBlack = pureBlack,
-                        onClick = {
-                            onDarkModeChange(DarkMode.AUTO)
-                        },
-                        showIcon = true
-                    )
-                    
-                    // Vertical divider to separate System from manual modes
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(32.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    
-                    // Manual modes (Light, Dark, Pure Black)
-                    ModeCircle(
-                        darkMode = darkMode,
-                        pureBlack = pureBlack,
-                        targetMode = DarkMode.OFF,
-                        targetPureBlack = false,
-                        onClick = {
-                            onDarkModeChange(DarkMode.OFF)
-                            onPureBlackChange(false)
-                        },
-                        showIcon = false
-                    )
-                    
-                    ModeCircle(
-                        darkMode = darkMode,
-                        pureBlack = pureBlack,
-                        targetMode = DarkMode.ON,
-                        targetPureBlack = false,
-                        onClick = {
-                            onDarkModeChange(DarkMode.ON)
-                            onPureBlackChange(false)
-                        },
-                        showIcon = false
-                    )
-                    
-                    ModeCircle(
-                        darkMode = darkMode,
-                        pureBlack = pureBlack,
-                        targetMode = DarkMode.ON,
-                        targetPureBlack = true,
-                        onClick = {
-                            onDarkModeChange(DarkMode.ON)
-                            onPureBlackChange(true)
-                        },
-                        showIcon = false
-                    )
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.pure_black),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.pure_black_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = pureBlack, onCheckedChange = null)
                 }
             }
 
@@ -407,26 +381,23 @@ fun ThemeControls(
 }
 
 @Composable
-fun ModeCircle(
-    darkMode: DarkMode,
-    pureBlack: Boolean,
-    targetMode: DarkMode,
-    targetPureBlack: Boolean,
-    showIcon: Boolean,
-    onClick: () -> Unit
+private fun ModeOption(
+    mode: DarkMode,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val isSystemDark = isSystemInDarkTheme()
-    val isSelected = darkMode == targetMode && pureBlack == targetPureBlack
     
-    val effectiveDark = when (targetMode) {
+    val effectiveDark = when (mode) {
         DarkMode.AUTO -> isSystemDark
         DarkMode.ON -> true
         DarkMode.OFF -> false
     }
     
     // Use actual system colors for AUTO mode on Android 12+
-    val modeColorScheme = if (targetMode == DarkMode.AUTO && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val modeColorScheme = if (mode == DarkMode.AUTO && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (effectiveDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         rememberDynamicColorScheme(
@@ -436,11 +407,7 @@ fun ModeCircle(
         )
     }
     
-    val fillColor = when {
-        targetPureBlack -> Color.Black
-        effectiveDark -> modeColorScheme.surface
-        else -> modeColorScheme.surface
-    }
+    val fillColor = modeColorScheme.surface
     
     // Animated border width
     val borderWidth by animateDpAsState(
@@ -464,76 +431,72 @@ fun ModeCircle(
     
     val interactionSource = remember { MutableInteractionSource() }
     
-    val contentDesc = when {
-        targetPureBlack -> stringResource(R.string.cd_pure_black_mode)
-        targetMode == DarkMode.OFF -> stringResource(R.string.cd_light_mode)
-        targetMode == DarkMode.ON -> stringResource(R.string.cd_dark_mode)
-        else -> stringResource(R.string.cd_system_mode)
+    val name = when (mode) {
+        DarkMode.OFF -> stringResource(R.string.mode_light)
+        DarkMode.ON -> stringResource(R.string.mode_dark)
+        DarkMode.AUTO -> stringResource(R.string.mode_system)
     }
     
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(fillColor)
-            .then(
-                if (borderWidth > 0.dp) {
-                    Modifier.border(
-                        width = borderWidth,
-                        color = MaterialTheme.colorScheme.inversePrimary,
-                        shape = CircleShape
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick
-            )
-            .semantics {
-                contentDescription = contentDesc
-            },
-        contentAlignment = Alignment.Center
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(12.dp))
+                .selectable(
+                    selected = isSelected,
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                ).padding(vertical = 6.dp),
     ) {
-        when {
-            showIcon -> {
-                Icon(
-                    painter = painterResource(R.drawable.sync),
-                    contentDescription = null,
-                    tint = modeColorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            isSelected -> {
-                AnimatedVisibility(
-                    visible = isSelected,
-                    enter = fadeIn(animationSpec = tween(300)) + scaleIn(
-                        initialScale = 0.3f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .background(fillColor)
+                .then(
+                    if (borderWidth > 0.dp) {
+                        Modifier.border(
+                            width = borderWidth,
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = CircleShape
                         )
-                    ),
-                    exit = fadeOut(animationSpec = tween(150)) + scaleOut(
-                        targetScale = 0.3f,
-                        animationSpec = tween(150)
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                mode == DarkMode.AUTO -> {
+                    Icon(
+                        painter = painterResource(R.drawable.sync),
+                        contentDescription = null,
+                        tint = modeColorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
                     )
-                ) {
+                }
+                isSelected -> {
                     Icon(
                         painter = painterResource(R.drawable.check),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.inversePrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -596,7 +559,7 @@ fun PaletteItem(
                 if (borderWidth > 0.dp) {
                     Modifier.border(
                         width = borderWidth,
-                        color = MaterialTheme.colorScheme.inversePrimary,
+                        color = MaterialTheme.colorScheme.primary,
                         shape = shape
                     )
                 } else {
@@ -654,220 +617,142 @@ fun PaletteItem(
     }
 }
 
+/** The home screen in small: background, shortcuts, songs, mini player and navigation bar. */
 @Composable
-fun ThemeMockup(
+private fun ThemeMockup(
     darkMode: DarkMode,
     pureBlack: Boolean,
-    themeColor: Color
+    themeColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    val isSystemDark = isSystemInDarkTheme()
     val useDark = when (darkMode) {
-        DarkMode.AUTO -> isSystemDark
+        DarkMode.AUTO -> isSystemInDarkTheme()
         DarkMode.ON -> true
         DarkMode.OFF -> false
     }
+    // The first palette follows the cover, so it is shown with the colours of the current song.
+    val followsCover = themeColor == DefaultThemeColor
+    val coverHues = LocalBackdrop.current.hues
+    val seedColor = if (followsCover) MaterialTheme.colorScheme.primary else themeColor
 
     MetrolistTheme(
         darkTheme = useDark,
-        pureBlack = pureBlack,
-        themeColor = themeColor
+        pureBlack = pureBlack && useDark,
+        themeColor = seedColor,
     ) {
-        Card(
-            modifier = Modifier
-                .fillMaxSize()
-                .aspectRatio(9f / 18f),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        val backdrop =
+            rememberBackdropState(
+                hues = if (followsCover) coverHues else BackdropHues.of(seedColor),
+                dark = useDark,
+                pureBlack = pureBlack && useDark,
+            )
+        val primary = MaterialTheme.colorScheme.primary
+        val text = MaterialTheme.colorScheme.onSurface
+        val shape = RoundedCornerShape(12.dp)
+
+        @Composable
+        fun Line(width: Dp, alpha: Float) =
+            Box(
+                Modifier
+                    .size(width, 4.dp)
+                    .background(text.copy(alpha = alpha), CircleShape),
+            )
+
+        Column(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .clip(shape)
+                    .backdrop(backdrop, wholePicture = true)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         ) {
             Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(10.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .background(MaterialTheme.colorScheme.secondary, CircleShape)
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier =
+                    Modifier
                         .weight(1f)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(32.dp)
-                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
-                    )
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(6.dp))
-                        )
-                        
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(6.dp))
-                        )
+                        .padding(8.dp),
+            ) {
+                Line(48.dp, 0.9f)
+                Spacer(Modifier.height(2.dp))
+                repeat(3) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(2) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .height(18.dp)
+                                        .background(backdrop.tile, RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 4.dp),
+                            ) {
+                                Line(20.dp, 0.6f)
+                                Box(
+                                    Modifier
+                                        .size(9.dp)
+                                        .background(primary, CircleShape),
+                                )
+                            }
+                        }
                     }
                 }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    contentAlignment = Alignment.BottomEnd
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                    )
+                Spacer(Modifier.height(2.dp))
+                repeat(3) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(14.dp)
+                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(3.dp)),
+                        )
+                        Line(44.dp, 0.6f)
+                    }
                 }
             }
-        }
-    }
-}
 
-@Composable
-fun ThemeMockupPortrait(
-    darkMode: DarkMode,
-    pureBlack: Boolean,
-    themeColor: Color
-) {
-    val isSystemDark = isSystemInDarkTheme()
-    val useDark = when (darkMode) {
-        DarkMode.AUTO -> isSystemDark
-        DarkMode.ON -> true
-        DarkMode.OFF -> false
-    }
-
-    MetrolistTheme(
-        darkTheme = useDark,
-        pureBlack = pureBlack,
-        themeColor = themeColor
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxSize(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .padding(horizontal = 6.dp)
+                        .padding(bottom = 5.dp)
+                        .fillMaxWidth()
+                        .height(20.dp)
+                        .background(backdrop.panel, CircleShape)
+                        .padding(horizontal = 5.dp),
             ) {
-                // Header (20% of height)
+                Line(44.dp, 0.8f)
                 Box(
-                    modifier = Modifier
+                    Modifier
+                        .size(12.dp)
+                        .background(primary, CircleShape),
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
                         .fillMaxWidth()
-                        .weight(0.2f)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(6.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .background(MaterialTheme.colorScheme.secondary, CircleShape)
-                        )
-                    }
-                }
-
-                // Main Content (60% of height)
-                Column(
-                    modifier = Modifier
-                        .weight(0.6f)
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                    )
-                    
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.2f),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(4.dp))
-                        )
-                        
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(4.dp))
-                        )
-                    }
-                }
-
-                // FAB Area (20% of height)
+                        .height(20.dp)
+                        .background(backdrop.panel),
+            ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.2f)
-                        .padding(6.dp),
-                    contentAlignment = Alignment.BottomEnd
-                ) {
+                    Modifier
+                        .size(16.dp, 8.dp)
+                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                )
+                repeat(2) {
                     Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        Modifier
+                            .size(7.dp)
+                            .background(text.copy(alpha = 0.6f), CircleShape),
                     )
                 }
             }

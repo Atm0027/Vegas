@@ -126,6 +126,7 @@ class BackdropState internal constructor(
     private val bottom: State<Color>,
     val dark: Boolean,
     val pureBlack: Boolean,
+    val hues: BackdropHues,
 ) {
     internal val colors get() = BackdropColors(base.value, top.value, middle.value, bottom.value)
 
@@ -145,7 +146,8 @@ class BackdropState internal constructor(
 /** Outside the main activity there is no song to take colours from: plain dark default. */
 val LocalBackdrop =
     staticCompositionLocalOf {
-        val colors = BackdropColors.from(BackdropHues.of(DefaultThemeColor), dark = true)
+        val hues = BackdropHues.of(DefaultThemeColor)
+        val colors = BackdropColors.from(hues, dark = true)
         BackdropState(
             base = mutableStateOf(colors.base),
             top = mutableStateOf(colors.top),
@@ -153,6 +155,7 @@ val LocalBackdrop =
             bottom = mutableStateOf(colors.bottom),
             dark = true,
             pureBlack = false,
+            hues = hues,
         )
     }
 
@@ -164,7 +167,7 @@ fun rememberBackdropState(hues: BackdropHues, dark: Boolean, pureBlack: Boolean)
     val top = animateColorAsState(target.top, spec, label = "backdropTop")
     val middle = animateColorAsState(target.middle, spec, label = "backdropMiddle")
     val bottom = animateColorAsState(target.bottom, spec, label = "backdropBottom")
-    return remember(base, top, middle, bottom, dark, pureBlack) { BackdropState(base, top, middle, bottom, dark, pureBlack) }
+    return remember(base, top, middle, bottom, dark, pureBlack, hues) { BackdropState(base, top, middle, bottom, dark, pureBlack, hues) }
 }
 
 /**
@@ -173,13 +176,15 @@ fun rememberBackdropState(hues: BackdropHues, dark: Boolean, pureBlack: Boolean)
  */
 fun Modifier.backdrop(): Modifier = composed { backdrop(LocalBackdrop.current) }
 
-fun Modifier.backdrop(state: BackdropState): Modifier = this then BackdropElement(state)
+/** With [wholePicture] the element shows the entire background in small, for previews. */
+fun Modifier.backdrop(state: BackdropState, wholePicture: Boolean = false): Modifier = this then BackdropElement(state, wholePicture)
 
-private data class BackdropElement(val state: BackdropState) : ModifierNodeElement<BackdropNode>() {
-    override fun create() = BackdropNode(state)
+private data class BackdropElement(val state: BackdropState, val wholePicture: Boolean) : ModifierNodeElement<BackdropNode>() {
+    override fun create() = BackdropNode(state, wholePicture)
 
     override fun update(node: BackdropNode) {
         node.state = state
+        node.wholePicture = wholePicture
         node.invalidateDraw()
     }
 
@@ -188,7 +193,7 @@ private data class BackdropElement(val state: BackdropState) : ModifierNodeEleme
     }
 }
 
-private class BackdropNode(var state: BackdropState) :
+private class BackdropNode(var state: BackdropState, var wholePicture: Boolean) :
     Modifier.Node(),
     DrawModifierNode,
     GlobalPositionAwareModifierNode {
@@ -214,15 +219,16 @@ private class BackdropNode(var state: BackdropState) :
         val colors = state.colors
         drawRect(colors.base)
         if (!state.pureBlack) {
-            val area = if (window == Size.Zero) size else window
-            val key = Triple(colors, offset, area)
+            val area = if (wholePicture || window == Size.Zero) size else window
+            val origin = if (wholePicture) Offset.Zero else offset
+            val key = Triple(colors, origin, area)
             if (key != brushesKey) {
                 brushesKey = key
                 brushes =
                     listOf(
-                        glow(colors.middle, area, 0.35f, 0.3f, 0.5f),
-                        glow(colors.bottom, area, 0.02f, 1f, 0.6f),
-                        glow(colors.top, area, 0.85f, 0f, 0.62f),
+                        glow(colors.middle, area, origin, 0.35f, 0.3f, 0.5f),
+                        glow(colors.bottom, area, origin, 0.02f, 1f, 0.6f),
+                        glow(colors.top, area, origin, 0.85f, 0f, 0.62f),
                     )
             }
             brushes.forEach { drawRect(it) }
@@ -230,10 +236,10 @@ private class BackdropNode(var state: BackdropState) :
         drawContent()
     }
 
-    private fun glow(color: Color, area: Size, x: Float, y: Float, radius: Float) =
+    private fun glow(color: Color, area: Size, origin: Offset, x: Float, y: Float, radius: Float) =
         Brush.radialGradient(
             colors = listOf(color, color.copy(alpha = 0f)),
-            center = Offset(area.width * x, area.height * y) - offset,
+            center = Offset(area.width * x, area.height * y) - origin,
             radius = (area.maxDimension * radius).coerceAtLeast(1f),
         )
 }

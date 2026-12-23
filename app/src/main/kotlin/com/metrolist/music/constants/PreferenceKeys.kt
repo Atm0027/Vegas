@@ -20,6 +20,7 @@ val LastDynamicThemeColorKey = intPreferencesKey("lastDynamicThemeColor")
 val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
+val MiniPlayerLyricsKey = booleanPreferencesKey("miniPlayerLyrics")
 val MiniPlayerBackgroundStyleKey = stringPreferencesKey("miniPlayerBackgroundStyle")
 
 enum class MiniPlayerBackgroundStyle {
