@@ -6,7 +6,6 @@
 package com.metrolist.music.ui.screens.wrapped
 
 import android.content.Context
-import android.graphics.Bitmap
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.AccountInfo
 import com.metrolist.music.constants.ArtistSongSortType
@@ -29,8 +28,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import java.io.File
-import java.io.FileOutputStream
 import java.time.LocalDateTime
 import java.util.Calendar
 import java.util.UUID
@@ -70,16 +67,10 @@ class WrappedManager(
 
                     val playlistId = UUID.randomUUID().toString()
 
-                    val bitmap = WrappedCover.render(context, year, darkCover)
-                    val file = File(context.filesDir, "wrapped").apply { mkdirs() }.resolve("$playlistId.png")
-                    FileOutputStream(file).use {
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-                    }
-
                     val newPlaylist = PlaylistEntity(
                         id = playlistId,
                         name = WrappedPeriod.playlistName(year),
-                        thumbnailUrl = file.toURI().toString(),
+                        thumbnailUrl = WrappedCover.save(context, playlistId, year, darkCover),
                         bookmarkedAt = LocalDateTime.now(),
                         isEditable = true
                     )

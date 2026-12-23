@@ -1015,4 +1015,13 @@
     <string name="mode_light">Light</string>
     <string name="mode_dark">Dark</string>
     <string name="pure_black_desc">Black background, without the colors of the cover. Only in dark mode.</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_note">Color of the Vegas icon on your phone. Your launcher may take a few seconds to show it.</string>
+    <string name="app_icon_coral">Coral</string>
+    <string name="app_icon_red">Red</string>
+    <string name="app_icon_violet">Violet</string>
+    <string name="app_icon_blue">Blue</string>
+    <string name="app_icon_turquoise">Turquoise</string>
+    <string name="app_icon_green">Green</string>
+    <string name="app_icon_white">White</string>
 </resources>

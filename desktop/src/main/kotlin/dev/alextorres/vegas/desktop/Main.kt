@@ -259,7 +259,7 @@ fun main(args: Array<String>) {
         // reloj» the icon is there from the start: a notification sent before the icon exists gets lost.
         if (!windowVisible || (prefs.closeToTray && isTraySupported)) {
             Tray(
-                icon = painterResource("vegas.png"),
+                icon = painterResource(prefs.iconColor.smallImage),
                 state = trayState,
                 tooltip = player.current?.let { "${it.title} · ${it.artists}" } ?: Strings.APP_NAME,
                 onAction = show,
@@ -370,7 +370,7 @@ fun main(args: Array<String>) {
             onCloseRequest = close,
             visible = windowVisible,
             title = "Vegas",
-            icon = painterResource("vegas.png"),
+            icon = painterResource(prefs.iconColor.smallImage),
             state = windowState,
             // With a dialog open the keys are the dialog's.
             onPreviewKeyEvent = { e -> addTarget == null && !sleepTimerOpen && !equalizerOpen && shortcuts.handle(e, ::run) },
@@ -430,6 +430,7 @@ fun main(args: Array<String>) {
             }
             MiniPlayerWindow(
                 saved = prefs.miniPosition,
+                icon = painterResource(prefs.iconColor.smallImage),
                 onMoved = { spot -> settings.update { it.copy(miniPosition = spot) } },
                 onKey = { e -> shortcuts.handle(e) { s -> (s == Shortcut.PLAY_PAUSE || s == Shortcut.MUTE) && run(s) } },
                 onClose = { mini = false },

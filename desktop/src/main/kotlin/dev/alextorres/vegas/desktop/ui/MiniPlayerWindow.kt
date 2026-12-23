@@ -12,7 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
@@ -32,6 +32,7 @@ private const val EDGE = 24
 @Composable
 fun MiniPlayerWindow(
     saved: WindowSpot?,
+    icon: Painter,
     onMoved: (WindowSpot) -> Unit,
     onKey: (KeyEvent) -> Boolean,
     onClose: () -> Unit,
@@ -46,7 +47,7 @@ fun MiniPlayerWindow(
         onCloseRequest = onClose,
         state = state,
         title = "Vegas",
-        icon = painterResource("vegas.png"),
+        icon = icon,
         undecorated = true,
         transparent = true,
         resizable = false,

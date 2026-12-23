@@ -196,6 +196,91 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- One launcher entry per icon color; AppIcon keeps exactly one enabled. -->
+        <activity-alias
+            android:name=".IconRojo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rojo"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_rojo"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconVioleta"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_violeta"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_violeta"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconAzul"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_azul"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_azul"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconTurquesa"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_turquesa"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_turquesa"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconVerde"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_verde"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_verde"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconBlanco"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_blanco"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_blanco"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.FileProvider"

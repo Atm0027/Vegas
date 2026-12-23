@@ -4,6 +4,7 @@ import dev.alextorres.vegas.desktop.playback.EqualizerPreset
 import dev.alextorres.vegas.desktop.playback.EqualizerSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.nio.file.Files
 
@@ -28,10 +29,11 @@ class DesktopSettingsTest {
     @Test
     fun equalizerAndTrayRoundTrip() {
         val equalizer = EqualizerSettings(true, EqualizerPreset.BASS.gains)
-        DesktopSettings(file).update { it.copy(equalizer = equalizer, closeToTray = true) }
+        DesktopSettings(file).update { it.copy(equalizer = equalizer, closeToTray = true, iconColor = IconColor.BLUE) }
         val reloaded = DesktopSettings(file).flow.value
         assertEquals(equalizer, reloaded.equalizer)
         assertEquals(true, reloaded.closeToTray)
+        assertEquals(IconColor.BLUE, reloaded.iconColor)
     }
 
     @Test
@@ -47,5 +49,12 @@ class DesktopSettingsTest {
         assertEquals(AudioQualitySetting.HIGH, values.audioQuality)
         assertEquals(true, values.dynamicColor)
         assertEquals(1f, values.volume, 0.0001f)
+    }
+
+    @Test
+    fun everyIconColorHasItsTwoImages() {
+        IconColor.entries.flatMap { listOf(it.image, it.smallImage) }.forEach {
+            assertNotNull(it, javaClass.classLoader.getResource(it))
+        }
     }
 }

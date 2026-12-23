@@ -95,6 +95,7 @@ import com.metrolist.music.constants.SwipeSensitivityKey
 import com.metrolist.music.constants.SwipeThumbnailKey
 import com.metrolist.music.constants.SwipeToRemoveSongKey
 import com.metrolist.music.constants.SwipeToSongKey
+import com.metrolist.music.ui.component.AppIconDialog
 import com.metrolist.music.ui.component.DefaultDialog
 import com.metrolist.music.ui.component.EnumDialog
 import com.metrolist.music.ui.component.IconButton
@@ -107,6 +108,7 @@ import com.metrolist.music.ui.component.WavySlider
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.PlayerSliderColors
 import com.metrolist.music.ui.utils.backToMain
+import com.metrolist.music.utils.AppIcon
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -856,6 +858,21 @@ fun AppearanceSettings(
         }
     }
 
+    val context = LocalContext.current
+    var appIcon by remember { mutableStateOf(AppIcon.current(context)) }
+    var showAppIconDialog by rememberSaveable { mutableStateOf(false) }
+    if (showAppIconDialog) {
+        AppIconDialog(
+            selected = appIcon,
+            onSelect = {
+                AppIcon.select(context, it)
+                appIcon = it
+                showAppIconDialog = false
+            },
+            onDismiss = { showAppIconDialog = false },
+        )
+    }
+
     Column(
         Modifier
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
@@ -900,6 +917,14 @@ fun AppearanceSettings(
                             ),
                         )
                     }
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.small_icon),
+                            title = { Text(stringResource(R.string.app_icon)) },
+                            description = { Text(stringResource(appIcon.label)) },
+                            onClick = { showAppIconDialog = true },
+                        ),
+                    )
                 },
         )
 
