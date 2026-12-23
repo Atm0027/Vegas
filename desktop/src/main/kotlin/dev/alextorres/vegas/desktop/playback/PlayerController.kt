@@ -91,6 +91,9 @@ class PlayerController(
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
+    /** Asked when a song ends: true to stop there instead of going on (the sleep timer). */
+    var stopAfterSong: () -> Boolean = { false }
+
     /** The queue in its unshuffled order, kept while shuffle is on. */
     private var original: List<Track>? = null
     /** What the engine has loaded for the current song; null until it is loaded. */
@@ -379,9 +382,24 @@ class PlayerController(
     private fun onEnded() {
         val s = _state.value
         when {
+            stopAfterSong() -> waitAtNext()
             s.repeat == RepeatMode.ONE -> loadCurrent(0)
             else -> next()
         }
+    }
+
+    /** Stays quiet at the start of the song that comes next, ready for Play. */
+    private fun waitAtNext() {
+        val s = _state.value
+        val index = when {
+            s.repeat == RepeatMode.ONE -> s.index
+            s.index + 1 < s.queue.size -> s.index + 1
+            s.repeat == RepeatMode.ALL -> 0
+            else -> s.index
+        }
+        currentSource = null
+        _state.update { it.copy(index = index, isPlaying = false, local = false, positionMs = 0, durationMs = s.queue[index].durationMs ?: 0) }
+        save()
     }
 
     private fun continueWithRelated() {

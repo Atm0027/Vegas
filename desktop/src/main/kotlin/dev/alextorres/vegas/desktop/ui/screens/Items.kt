@@ -109,6 +109,7 @@ class VegasDeps(
     /** What gets played most, for the tiles on Inicio. */
     val recents: Recents,
     val search: SearchState = SearchState(),
+    val openEqualizer: () -> Unit = {},
 )
 
 /** Plays [tracks] as part of [source], which counts for the quick access tiles. */

@@ -71,8 +71,18 @@ class AudioEngine(
     override var volume: Float = 1f
         set(value) {
             field = value.coerceIn(0f, 1f)
-            sink?.volume = field
+            sink?.volume = field * fade
         }
+
+    /** Lowers the volume for a moment without touching the one the user chose. */
+    @Volatile
+    var fade: Float = 1f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            sink?.volume = volume * field
+        }
+
+    @Volatile var equalizer = EqualizerSettings()
 
     override fun load(source: AudioSource, startMs: Long, playWhenReady: Boolean) {
         val gen = synchronized(lock) {
@@ -143,7 +153,9 @@ class AudioEngine(
 
             var reopened = false
             var lastPublish = 0L
-            val bytes = ByteArray(16_384)
+            val filter = EqualizerFilter(SAMPLE_RATE)
+            var pcm = ShortArray(8_192)
+            var buf = ByteArray(16_384)
             while (isCurrent(gen)) {
                 val seek = synchronized(lock) {
                     while (paused && pendingSeekMs == null && isCurrent(gen)) lock.wait()
@@ -153,6 +165,7 @@ class AudioEngine(
                 if (seek != null) {
                     grabber.timestamp = seek * 1000
                     output.flush()
+                    filter.reset()
                     _position.value = seek
                     continue
                 }
@@ -162,9 +175,14 @@ class AudioEngine(
                 }
                 val samples = frame.samples?.firstOrNull() as? ShortBuffer ?: continue
                 val count = samples.remaining()
-                val buf = if (bytes.size >= count * 2) bytes else ByteArray(count * 2)
+                if (pcm.size < count) {
+                    pcm = ShortArray(count)
+                    buf = ByteArray(count * 2)
+                }
+                samples.get(pcm, 0, count)
+                filter.process(pcm, count, equalizer)
                 for (i in 0 until count) {
-                    val v = samples.get(samples.position() + i).toInt()
+                    val v = pcm[i].toInt()
                     buf[i * 2] = (v and 0xff).toByte()
                     buf[i * 2 + 1] = (v shr 8).toByte()
                 }
@@ -205,7 +223,7 @@ class AudioEngine(
 
     private fun openSink(): PcmSink =
         sinkFactory().apply {
-            volume = this@AudioEngine.volume
+            volume = this@AudioEngine.volume * fade
             open(SAMPLE_RATE, CHANNELS)
         }.also { sink = it }
 
