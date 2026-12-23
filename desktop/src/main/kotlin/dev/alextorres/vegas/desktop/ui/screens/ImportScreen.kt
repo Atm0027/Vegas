@@ -55,6 +55,7 @@ import dev.alextorres.vegas.desktop.importer.ImportReport
 import dev.alextorres.vegas.desktop.importer.youTubeSearch
 import dev.alextorres.vegas.desktop.ui.Artwork
 import dev.alextorres.vegas.desktop.ui.formatTime
+import dev.alextorres.vegas.desktop.ui.typingField
 import dev.alextorres.vegas.importer.Candidate
 import dev.alextorres.vegas.importer.CollectionKind
 import dev.alextorres.vegas.importer.ImportSession
@@ -263,7 +264,7 @@ private fun ManualSearchDialog(item: TrackItem, onDismiss: () -> Unit, onPick: (
         title = { Text(item.track.label(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), trailingIcon = {
+                OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth().typingField(), trailingIcon = {
                     TextButton(onClick = { submitted = query }) { Text("Buscar") }
                 })
                 Spacer(Modifier.height(8.dp))

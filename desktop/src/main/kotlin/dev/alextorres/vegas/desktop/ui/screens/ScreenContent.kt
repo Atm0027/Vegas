@@ -6,10 +6,16 @@
 package dev.alextorres.vegas.desktop.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import dev.alextorres.vegas.desktop.ui.Screen
 
 @Composable
-fun ScreenContent(screen: Screen) {
+fun ScreenContent(screen: Screen) =
+    // The side panel goes from one playlist straight to another: each starts with its own state.
+    key(screen) { ScreenBody(screen) }
+
+@Composable
+private fun ScreenBody(screen: Screen) {
     when (screen) {
         Screen.Home -> HomeScreen()
         Screen.Search -> SearchScreen()

@@ -32,7 +32,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -79,6 +78,7 @@ import com.metrolist.music.constants.LyricsTextPositionKey
 import com.metrolist.music.constants.LyricsTextSizeKey
 import com.metrolist.music.constants.MiniPlayerBackgroundStyle
 import com.metrolist.music.constants.MiniPlayerBackgroundStyleKey
+import com.metrolist.music.constants.MiniPlayerLyricsKey
 import com.metrolist.music.constants.PlayerBackgroundStyle
 import com.metrolist.music.constants.PlayerBackgroundStyleKey
 import com.metrolist.music.constants.PlayerButtonsStyle
@@ -102,6 +102,7 @@ import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.ui.component.PlayerSliderTrack
 import com.metrolist.music.ui.component.SquigglySlider
+import com.metrolist.music.ui.component.TopAppBar
 import com.metrolist.music.ui.component.WavySlider
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.PlayerSliderColors
@@ -152,6 +153,8 @@ fun AppearanceSettings(
             it != MiniPlayerBackgroundStyle.BLUR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         }
 
+    val (miniPlayerLyrics, onMiniPlayerLyricsChange) = rememberPreference(MiniPlayerLyricsKey, defaultValue = true)
+
     var showMiniPlayerBackgroundDialog by rememberSaveable { mutableStateOf(false) }
 
     val (hidePlayerThumbnail, onHidePlayerThumbnailChange) =
@@ -178,7 +181,7 @@ fun AppearanceSettings(
     val (playerButtonsStyle, onPlayerButtonsStyleChange) =
         rememberEnumPreference(
             PlayerButtonsStyleKey,
-            defaultValue = PlayerButtonsStyle.DEFAULT,
+            defaultValue = PlayerButtonsStyle.PRIMARY,
         )
     val (lyricsPosition, onLyricsPositionChange) =
         rememberEnumPreference(
@@ -506,7 +509,7 @@ fun AppearanceSettings(
             values = availableBackgroundStyles,
             valueText = {
                 when (it) {
-                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.app_background_style)
                     PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                     PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
                 }
@@ -526,7 +529,7 @@ fun AppearanceSettings(
             values = availableMiniPlayerBackgroundStyles,
             valueText = {
                 when (it) {
-                    MiniPlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                    MiniPlayerBackgroundStyle.DEFAULT -> stringResource(R.string.app_background_style)
                     MiniPlayerBackgroundStyle.TRANSPARENT -> stringResource(R.string.transparent)
                     MiniPlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
                     MiniPlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
@@ -875,7 +878,8 @@ fun AppearanceSettings(
                         add(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.palette),
-                                title = { Text(stringResource(R.string.enable_dynamic_theme)) },
+                                title = { Text(stringResource(R.string.cover_color_style)) },
+                                description = { Text(stringResource(R.string.cover_colors_desc)) },
                                 trailingContent = {
                                     Switch(
                                         checked = dynamicTheme,
@@ -1002,7 +1006,7 @@ fun AppearanceSettings(
                                 Text(
                                     text =
                                         when (miniPlayerBackground) {
-                                            MiniPlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                                            MiniPlayerBackgroundStyle.DEFAULT -> stringResource(R.string.app_background_style)
                                             MiniPlayerBackgroundStyle.TRANSPARENT -> stringResource(R.string.transparent)
                                             MiniPlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
                                             MiniPlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
@@ -1013,6 +1017,27 @@ fun AppearanceSettings(
                                 )
                             },
                             onClick = { showMiniPlayerBackgroundDialog = true },
+                        ),
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.lyrics),
+                            title = { Text(stringResource(R.string.mini_player_lyrics)) },
+                            description = { Text(stringResource(R.string.mini_player_lyrics_desc)) },
+                            trailingContent = {
+                                Switch(
+                                    checked = miniPlayerLyrics,
+                                    onCheckedChange = onMiniPlayerLyricsChange,
+                                    thumbContent = {
+                                        Icon(
+                                            painter = painterResource(if (miniPlayerLyrics) R.drawable.check else R.drawable.close),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            },
+                            onClick = { onMiniPlayerLyricsChange(!miniPlayerLyrics) },
                         ),
                     )
                 },
@@ -1098,7 +1123,7 @@ fun AppearanceSettings(
                             description = {
                                 Text(
                                     when (playerBackground) {
-                                        PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                                        PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.app_background_style)
                                         PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                                         PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
                                     },

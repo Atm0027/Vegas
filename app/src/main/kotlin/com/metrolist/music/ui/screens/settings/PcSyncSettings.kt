@@ -27,7 +27,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +46,7 @@ import com.metrolist.music.R
 import com.metrolist.music.sync.FoundPc
 import com.metrolist.music.sync.PcSyncEntryPoint
 import com.metrolist.music.sync.WrongCodeException
+import com.metrolist.music.ui.component.TopAppBar
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 

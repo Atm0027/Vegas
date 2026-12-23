@@ -29,7 +29,11 @@ fun VegasTheme(
         specVersion = ColorSpec.SpecVersion.SPEC_2025,
         style = PaletteStyle.TonalSpot,
     )
-    val scheme = remember(base, pureBlack) { if (pureBlack) base.pureBlack() else base }
+    val scheme = remember(base, pureBlack) {
+        // Outlines sit on the tinted backdrop, where the generated one all but disappears.
+        val visible = base.copy(outlineVariant = base.onSurface.copy(alpha = 0.3f))
+        if (pureBlack) visible.pureBlack() else visible
+    }
     MaterialTheme(colorScheme = scheme, content = content)
 }
 

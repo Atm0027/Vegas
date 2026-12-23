@@ -10,12 +10,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.alextorres.vegas.desktop.playback.Track
+import java.text.Normalizer
+
+/** The song the player is on, so that lists can mark it without following every position change. */
+data class NowPlaying(val id: String? = null, val isPlaying: Boolean = false)
+
+val LocalNowPlaying = compositionLocalOf { NowPlaying() }
+
+/** Whether the content area has room for extra columns. */
+val LocalWideContent = compositionLocalOf { true }
 
 private val sizedGoogleImage = Regex("=w\\d+-h\\d+.*$")
 
@@ -52,4 +63,20 @@ fun formatTime(ms: Long): String {
     val m = (total % 3600) / 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+/** Length of a whole playlist: «5 h 12 min», «48 min». */
+fun formatLength(ms: Long): String {
+    val minutes = (ms + 30_000) / 60_000
+    return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "${minutes.coerceAtLeast(1)} min"
+}
+
+private val accents = Regex("\\p{M}+")
+
+private fun String.plain() = Normalizer.normalize(this, Normalizer.Form.NFD).replace(accents, "").lowercase()
+
+/** Every word of the query has to be in the title, artists or album; accents and case do not matter. */
+fun Track.matches(query: String): Boolean {
+    val text = listOfNotNull(title, artists, album).joinToString(" ").plain()
+    return query.plain().split(' ').all { it in text }
 }

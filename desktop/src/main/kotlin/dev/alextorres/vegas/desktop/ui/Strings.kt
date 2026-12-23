@@ -130,4 +130,43 @@ object Strings {
     fun deleteConfirm(name: String) = "¿Eliminar la lista «$name»?"
 
     fun added(n: Int, playlist: String) = if (n == 1) "Añadida a «$playlist»" else "$n canciones añadidas a «$playlist»"
+
+    const val BACK = "Atrás"
+    const val YOUR_PLAYLISTS = "Tus listas"
+    const val COLLAPSE_SIDEBAR = "Plegar panel"
+    const val EXPAND_SIDEBAR = "Desplegar panel"
+    const val CLEAR = "Borrar"
+    const val SEARCH_SHORTCUT = "Ctrl F"
+    const val SEARCH_EMPTY = "Escribe arriba lo que quieras escuchar"
+    const val LYRICS = "Letra"
+    const val NO_LYRICS = "No hay letra para esta canción"
+    const val MINI_PLAYER = "Minirreproductor"
+    const val CLOSE_MINI = "Cerrar minirreproductor"
+    const val BACK_TO_VEGAS = "Volver a Vegas"
+    const val FULL_SCREEN = "Pantalla completa"
+    const val EXIT_FULL_SCREEN = "Salir de pantalla completa"
+    const val MUTE = "Silenciar"
+    const val UNMUTE = "Quitar silencio"
+    const val POSITION = "Posición"
+    const val OPEN_PLAYER = "Abrir reproductor"
+    const val MORE_OPTIONS = "Más opciones"
+    const val NOW_PLAYING = "Sonando"
+    const val COLUMN_TITLE = "Título"
+    const val COLUMN_ALBUM = "Álbum"
+    const val COLUMN_TIME = "Tiempo"
+    const val FILTER_PLAYLIST = "Buscar en la lista"
+    const val PLAYLIST = "Lista"
+    const val PINNED_PLAYLIST = "Lista fijada"
+    const val ALBUM = "Álbum"
+    const val ARTIST = "Artista"
+    const val ONLINE_PLAYLIST = "Lista de YouTube Music"
+
+    fun playItem(name: String) = "Reproducir $name"
+
+    fun greeting(hour: Int) =
+        when (hour) {
+            in 6..13 -> "Buenos días"
+            in 14..20 -> "Buenas tardes"
+            else -> "Buenas noches"
+        }
 }

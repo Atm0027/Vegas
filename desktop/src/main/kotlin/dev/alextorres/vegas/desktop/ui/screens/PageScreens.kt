@@ -22,7 +22,12 @@ import com.metrolist.innertube.models.filterExplicit
 import com.metrolist.innertube.models.filterPodcasts
 import com.metrolist.innertube.models.filterVideoSongs
 import dev.alextorres.vegas.desktop.playback.toTrack
+import dev.alextorres.vegas.desktop.recents.PlaySource
+import dev.alextorres.vegas.desktop.recents.SourceKind
 import dev.alextorres.vegas.desktop.ui.Strings
+
+/** Space around a page; the search field above already leaves room at the top. */
+val PagePadding = PaddingValues(start = 26.dp, end = 26.dp, top = 8.dp, bottom = 16.dp)
 
 @Composable
 fun AlbumScreen(browseId: String) {
@@ -30,17 +35,20 @@ fun AlbumScreen(browseId: String) {
     val (load, retry) = rememberLoad(browseId) { YouTube.album(browseId) }
     LoadContent(load, retry) { page ->
         val tracks = page.songs.map { it.toTrack().copy(album = page.album.title, thumbnailUrl = it.thumbnail.ifBlank { page.album.thumbnail }) }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+        val artists = page.album.artists?.joinToString(", ") { it.name }
+        val source = PlaySource(SourceKind.ALBUM, browseId, page.album.title, artists, page.album.thumbnail)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PagePadding) {
             item {
                 PageHeader(
-                    thumbnail = page.album.thumbnail,
-                    title = page.album.title,
-                    subtitle = listOfNotNull(page.album.artists?.joinToString(", ") { it.name }, page.album.year?.toString()).joinToString(" • "),
+                    source = source,
                     tracks = tracks,
+                    kind = Strings.ALBUM,
+                    subtitle = listOfNotNull(artists, page.album.year?.toString(), Strings.songCount(tracks.size)).joinToString(" · "),
                     actions = { OutlinedButton(onClick = { deps.addToPlaylist(tracks) }) { Text(Strings.ADD_TO_PLAYLIST) } },
                 )
+                SongTableHeader()
             }
-            itemsIndexed(tracks) { i, t -> SongRow(t, onPlay = { deps.controller.playQueue(tracks, i) }) }
+            itemsIndexed(tracks) { i, t -> SongRow(t, number = i + 1, onPlay = { deps.play(tracks, i, source) }) }
         }
     }
 }
@@ -54,13 +62,14 @@ fun ArtistScreen(browseId: String) {
         val sections = page.sections.map { it.title to it.items.filterPodcasts().filterExplicit(prefs.hideExplicit).filterVideoSongs(prefs.hideVideoSongs) }.filter { it.second.isNotEmpty() }
         val topSongs = sections.firstOrNull { (_, items) -> items.all { it is SongItem } }
         val tracks = topSongs?.second?.filterIsInstance<SongItem>().orEmpty().map { it.toTrack() }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
-            item { PageHeader(page.artist.thumbnail, page.artist.title, page.monthlyListenerCount ?: page.subscriberCountText, tracks, round = true) }
+        val source = PlaySource(SourceKind.ARTIST, browseId, page.artist.title, thumbnailUrl = page.artist.thumbnail)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PagePadding) {
+            item { PageHeader(source, tracks, Strings.ARTIST, page.monthlyListenerCount ?: page.subscriberCountText) }
             sections.forEach { (title, items) ->
                 if (items.all { it is SongItem }) {
                     item { SectionTitle(title) }
                     val songTracks = items.filterIsInstance<SongItem>().map { it.toTrack() }
-                    itemsIndexed(songTracks) { i, t -> SongRow(t, onPlay = { deps.controller.playQueue(songTracks, i) }) }
+                    itemsIndexed(songTracks) { i, t -> SongRow(t, onPlay = { deps.play(songTracks, i, source) }) }
                 } else {
                     item { ItemRow(title, items) }
                 }
@@ -76,17 +85,19 @@ fun OnlinePlaylistScreen(id: String) {
     val (load, retry) = rememberLoad(id) { YouTube.playlist(id) }
     LoadContent(load, retry) { page ->
         val tracks = page.songs.filterExplicit(prefs.hideExplicit).filterVideoSongs(prefs.hideVideoSongs).map { it.toTrack() }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+        val source = PlaySource(SourceKind.ONLINE_PLAYLIST, id, page.playlist.title, page.playlist.author?.name, page.playlist.thumbnail)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PagePadding) {
             item {
                 PageHeader(
-                    thumbnail = page.playlist.thumbnail,
-                    title = page.playlist.title,
-                    subtitle = page.playlist.author?.name,
+                    source = source,
                     tracks = tracks,
+                    kind = Strings.ONLINE_PLAYLIST,
+                    subtitle = listOfNotNull(page.playlist.author?.name, Strings.songCount(tracks.size)).joinToString(" · "),
                     actions = { OutlinedButton(onClick = { deps.addToPlaylist(tracks) }) { Text(Strings.ADD_TO_PLAYLIST) } },
                 )
+                SongTableHeader()
             }
-            itemsIndexed(tracks) { i, t -> SongRow(t, onPlay = { deps.controller.playQueue(tracks, i) }) }
+            itemsIndexed(tracks) { i, t -> SongRow(t, number = i + 1, onPlay = { deps.play(tracks, i, source) }) }
         }
     }
 }

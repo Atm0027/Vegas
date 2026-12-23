@@ -67,7 +67,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -78,6 +77,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,7 +100,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
@@ -114,6 +116,7 @@ import androidx.core.net.toUri
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
@@ -188,6 +191,7 @@ import com.metrolist.music.ui.component.BottomSheetMenu
 import com.metrolist.music.ui.component.BottomSheetPage
 import com.metrolist.music.ui.component.LocalBottomSheetPageState
 import com.metrolist.music.ui.component.LocalMenuState
+import com.metrolist.music.ui.component.TopAppBar
 import com.metrolist.music.ui.component.rememberBottomSheetState
 import com.metrolist.music.ui.component.shimmer.ShimmerTheme
 import com.metrolist.music.ui.menu.YouTubeSongMenu
@@ -196,11 +200,17 @@ import com.metrolist.music.ui.screens.Screens
 import com.metrolist.music.ui.screens.navigationBuilder
 import com.metrolist.music.ui.screens.settings.DarkMode
 import com.metrolist.music.ui.screens.settings.NavigationTab
+import com.metrolist.music.ui.theme.BackdropHues
 import com.metrolist.music.ui.theme.ColorSaver
 import com.metrolist.music.ui.theme.DefaultThemeColor
+import com.metrolist.music.ui.theme.LocalBackdrop
 import com.metrolist.music.ui.theme.MetrolistTheme
+import com.metrolist.music.ui.theme.backdrop
+import com.metrolist.music.ui.theme.extractBackdropHues
 import com.metrolist.music.ui.theme.extractThemeColor
+import com.metrolist.music.ui.theme.rememberBackdropState
 import com.metrolist.music.ui.utils.appBarScrollBehavior
+import com.metrolist.music.ui.utils.greetingFor
 import com.metrolist.music.ui.utils.resetHeightOffset
 import com.metrolist.music.utils.update.VersionPublicada
 import com.metrolist.music.utils.SearchRoutes
@@ -225,6 +235,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.time.LocalTime
 import java.util.Locale
 import javax.inject.Inject
 
@@ -600,7 +611,9 @@ class MainActivity : FragmentActivity() {
             mutableStateOf(enableDynamicTheme && dataStore[LastDynamicThemeColorKey] != null)
         }
 
-        val themeColorCache = remember { mutableMapOf<String, Color>() }
+        val themeColorCache = remember { mutableMapOf<String, Pair<Color, BackdropHues>>() }
+        // Colours of the cover painted behind the whole app; null means "take them from the theme".
+        var coverHues by remember { mutableStateOf<BackdropHues?>(null) }
 
         LaunchedEffect(selectedThemeColor, enableDynamicTheme) {
             if (!enableDynamicTheme) {
@@ -615,6 +628,7 @@ class MainActivity : FragmentActivity() {
                 if (!enableDynamicTheme) {
                     themeFromCover = false
                     themeColor = selectedThemeColor
+                    coverHues = null
                 }
                 return@LaunchedEffect
             }
@@ -626,11 +640,13 @@ class MainActivity : FragmentActivity() {
                     if (url == null) {
                         themeFromCover = false
                         themeColor = selectedThemeColor
+                        coverHues = null
                         return@collectLatest
                     }
                     val cached = themeColorCache[url]
                     if (cached != null) {
-                        themeColor = cached
+                        themeColor = cached.first
+                        coverHues = cached.second
                         themeFromCover = true
                         return@collectLatest
                     }
@@ -653,15 +669,22 @@ class MainActivity : FragmentActivity() {
                                             .build(),
                                     ).image
                                     ?.toBitmap()
-                                    ?.extractThemeColor(fallback = NoCoverColor)
-                                    ?.takeIf { it != NoCoverColor }
+                                    ?.let { cover ->
+                                        val color = cover.extractThemeColor(fallback = NoCoverColor)
+                                        if (color == NoCoverColor) {
+                                            null
+                                        } else {
+                                            color to (cover.extractBackdropHues() ?: BackdropHues.of(color))
+                                        }
+                                    }
                             }.getOrNull()
                         }
                     if (extracted != null) {
                         themeColorCache[url] = extracted
-                        themeColor = extracted
+                        themeColor = extracted.first
+                        coverHues = extracted.second
                         themeFromCover = true
-                        runCatching { applicationContext.dataStore.edit { it[LastDynamicThemeColorKey] = extracted.toArgb() } }
+                        runCatching { applicationContext.dataStore.edit { it[LastDynamicThemeColorKey] = extracted.first.toArgb() } }
                     }
                 }
         }
@@ -697,12 +720,23 @@ class MainActivity : FragmentActivity() {
                 )
             }
 
-            CompositionLocalProvider(LocalDensity provides scaledDensity) {
+            // Without a cover the background follows the theme, which may be the system wallpaper's.
+            val backdropState =
+                rememberBackdropState(
+                    hues = coverHues ?: BackdropHues.of(if (themeFromCover) themeColor else MaterialTheme.colorScheme.primary),
+                    dark = useDarkTheme,
+                    pureBlack = pureBlack,
+                )
+
+            CompositionLocalProvider(
+                LocalDensity provides scaledDensity,
+                LocalBackdrop provides backdropState,
+            ) {
             BoxWithConstraints(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
+                        .backdrop(backdropState),
             ) {
                 val density = LocalDensity.current
                 val configuration = LocalWindowInfo.current
@@ -986,6 +1020,12 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
+                var greeting by remember { mutableIntStateOf(greetingFor(LocalTime.now().hour)) }
+                LifecycleResumeEffect(navBackStackEntry) {
+                    greeting = greetingFor(LocalTime.now().hour)
+                    onPauseOrDispose { }
+                }
+
                 var showAccountDialog by remember { mutableStateOf(false) }
 
                 val pauseListenHistory by rememberPreference(PauseListenHistoryKey, defaultValue = false)
@@ -995,7 +1035,6 @@ class MainActivity : FragmentActivity() {
                         !(pauseListenHistory && eventCount == 0)
                     }
 
-                val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
                 val artistNameAliases by ArtistNameAliases.aliases.collectAsStateWithLifecycle()
 
                 CompositionLocalProvider(
@@ -1009,6 +1048,8 @@ class MainActivity : FragmentActivity() {
                     LocalArtistNameAliases provides artistNameAliases,
                 ) {
                     Scaffold(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         topBar = {
                             AnimatedVisibility(
@@ -1019,9 +1060,13 @@ class MainActivity : FragmentActivity() {
                                 Row {
                                     TopAppBar(
                                         title = {
+                                            val isHome = navBackStackEntry?.destination?.route == Screens.Home.route
                                             Text(
-                                                text = currentTitleRes?.let { stringResource(it) } ?: "",
-                                                style = MaterialTheme.typography.titleLarge,
+                                                text = (if (isHome) greeting else currentTitleRes)?.let { stringResource(it) } ?: "",
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         },
                                         actions = {
@@ -1054,14 +1099,6 @@ class MainActivity : FragmentActivity() {
                                             }
                                         },
                                         scrollBehavior = topAppBarScrollBehavior,
-                                        colors =
-                                            TopAppBarDefaults.topAppBarColors(
-                                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                scrolledContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            ),
                                         modifier =
                                             Modifier.windowInsetsPadding(
                                                 if (showRail) {
@@ -1199,7 +1236,8 @@ class MainActivity : FragmentActivity() {
                                                         } else {
                                                             1f
                                                         }
-                                                }.background(baseBg),
+                                                }.backdrop()
+                                                .background(if (pureBlack) Color.Transparent else backdropState.panel),
                                     )
                                 }
                             } else {
@@ -1224,7 +1262,7 @@ class MainActivity : FragmentActivity() {
                                                 val progress = playerBottomSheetState.progress
                                                 alpha =
                                                     if (progress > 0f || !shouldShowNavigationBar) 0f else 1f
-                                            }.background(baseBg),
+                                            }.backdrop(),
                                 )
                             }
                         },

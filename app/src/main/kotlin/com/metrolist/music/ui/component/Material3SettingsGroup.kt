@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
+import com.metrolist.music.ui.theme.LocalBackdrop
 
 /**
  * A Material 3 Expressive style settings group component
@@ -79,7 +80,7 @@ fun Material3SettingsGroup(
                     shape = shape,
                     colors = CardDefaults.cardColors(
                         containerColor = if (!useLowContrast) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            LocalBackdrop.current.tile
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerLow
                         }

@@ -8,10 +8,12 @@ package dev.alextorres.vegas.desktop.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.PointerMatcher
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,14 +30,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,8 +59,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertube.models.AlbumItem
@@ -69,12 +77,19 @@ import dev.alextorres.vegas.desktop.playback.PlayerController
 import dev.alextorres.vegas.desktop.playback.QueueOrigin
 import dev.alextorres.vegas.desktop.playback.Track
 import dev.alextorres.vegas.desktop.playback.toTrack
+import dev.alextorres.vegas.desktop.recents.PlaySource
+import dev.alextorres.vegas.desktop.recents.Recents
+import dev.alextorres.vegas.desktop.recents.SourceKind
 import dev.alextorres.vegas.desktop.settings.DesktopSettings
 import dev.alextorres.vegas.desktop.ui.Artwork
+import dev.alextorres.vegas.desktop.ui.LocalNowPlaying
+import dev.alextorres.vegas.desktop.ui.LocalWideContent
 import dev.alextorres.vegas.desktop.ui.Navigator
 import dev.alextorres.vegas.desktop.ui.Screen
+import dev.alextorres.vegas.desktop.ui.SearchState
 import dev.alextorres.vegas.desktop.ui.Strings
 import dev.alextorres.vegas.desktop.ui.formatTime
+import dev.alextorres.vegas.desktop.ui.theme.highlight
 import kotlinx.coroutines.launch
 
 /** Everything a screen needs, provided once from Main. */
@@ -91,7 +106,18 @@ class VegasDeps(
     val downloads: DownloadManager,
     /** «Importar listas» from Spotify and other platforms. */
     val importer: dev.alextorres.vegas.desktop.importer.DesktopImport,
+    /** What gets played most, for the tiles on Inicio. */
+    val recents: Recents,
+    val search: SearchState = SearchState(),
 )
+
+/** Plays [tracks] as part of [source], which counts for the quick access tiles. */
+fun VegasDeps.play(tracks: List<Track>, index: Int, source: PlaySource, shuffle: Boolean = false) {
+    if (tracks.isEmpty()) return
+    val origin = if (source.kind == SourceKind.PLAYLIST) QueueOrigin(source.id, source.title) else null
+    controller.playQueue(tracks, index, shuffle, origin)
+    recents.played(source)
+}
 
 val LocalVegas = compositionLocalOf<VegasDeps> { error("VegasDeps not provided") }
 
@@ -135,48 +161,116 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = modifier.padding(vertical = 12.dp))
 }
 
-/** One song in a list: click plays, right click or ⋮ opens the menu. */
+/** Column titles for [SongRow]s with a number. */
+@Composable
+fun SongTableHeader(handle: Boolean = false) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.labelLarge
+    Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("#", style = style, color = color, textAlign = TextAlign.Center, modifier = Modifier.width(NUMBER_WIDTH))
+            Spacer(Modifier.width(12.dp))
+            Text(Strings.COLUMN_TITLE, style = style, color = color, modifier = Modifier.weight(1f))
+            // The rows have the artwork here.
+            Spacer(Modifier.width(ARTWORK_SIZE))
+            if (LocalWideContent.current) Text(Strings.COLUMN_ALBUM, style = style, color = color, modifier = Modifier.weight(ALBUM_WEIGHT).padding(end = 12.dp))
+            Text(Strings.COLUMN_TIME, style = style, color = color, textAlign = TextAlign.End, modifier = Modifier.width(MARK_WIDTH + TIME_WIDTH))
+            Spacer(Modifier.width(if (handle) MENU_WIDTH + HANDLE_WIDTH else MENU_WIDTH))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+    }
+}
+
+private val NUMBER_WIDTH = 36.dp
+private val ARTWORK_SIZE = 46.dp
+private val MARK_WIDTH = 40.dp
+private val TIME_WIDTH = 56.dp
+private val MENU_WIDTH = 48.dp
+val HANDLE_WIDTH = 40.dp
+private const val ALBUM_WEIGHT = 0.6f
+
+/** One song in a list: click plays, right click or ⋯ opens the menu. The song that plays is highlighted. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     track: Track,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Position in the list; with it the row lines up with [SongTableHeader]. */
+    number: Int? = null,
     extraMenu: (@Composable (close: () -> Unit) -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val deps = LocalVegas.current
     val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     val downloaded = track.id in deps.offline.downloadedIds.collectAsState().value
     val downloads by deps.downloads.state.collectAsState()
+    val current = LocalNowPlaying.current.id == track.id
+    val albumColumn = number != null && LocalWideContent.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (current) colors.highlight else Color.Transparent)
             .onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = true }
             .clickable(onClick = onPlay)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        Artwork(track.thumbnailUrl, Modifier.size(48.dp), px = 120)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (number != null) {
+            Box(Modifier.width(NUMBER_WIDTH), contentAlignment = Alignment.Center) {
+                if (current) {
+                    Icon(Icons.Rounded.Equalizer, Strings.NOW_PLAYING, Modifier.size(22.dp), tint = colors.primary)
+                } else {
+                    Text("$number", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+        }
+        Artwork(track.thumbnailUrl, Modifier.size(ARTWORK_SIZE), px = 120)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(
-                listOfNotNull(track.artists.takeIf { it.isNotBlank() }, track.album).joinToString(" • "),
+                track.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = if (current) colors.primary else colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(track.artists.takeIf { it.isNotBlank() }, track.album.takeUnless { albumColumn }).joinToString(" • "),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        track.durationMs?.let {
-            Text(formatTime(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (albumColumn) {
+            Text(
+                track.album.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(ALBUM_WEIGHT).padding(end = 12.dp),
+            )
         }
-        DownloadMark(downloaded, downloads.progress[track.id], track.id in downloads.queued)
+        Box(Modifier.width(MARK_WIDTH), contentAlignment = Alignment.Center) {
+            DownloadMark(downloaded, downloads.progress[track.id], track.id in downloads.queued)
+        }
+        Text(
+            track.durationMs?.let(::formatTime).orEmpty(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(TIME_WIDTH),
+        )
         trailing?.invoke()
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, null) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, Strings.MORE_OPTIONS) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(Strings.PLAY_NEXT) }, onClick = { deps.controller.playNext(track); menu = false })
                 DropdownMenuItem(text = { Text(Strings.ADD_TO_QUEUE) }, onClick = { deps.controller.addToQueue(track); menu = false })
@@ -201,7 +295,7 @@ fun SongRow(
 /** Downloaded, downloading (with progress) or waiting; nothing for songs that are not offline. */
 @Composable
 private fun DownloadMark(downloaded: Boolean, progress: Float?, queued: Boolean) {
-    val m = Modifier.padding(start = 12.dp).size(16.dp)
+    val m = Modifier.size(18.dp)
     when {
         downloaded -> Icon(Icons.Rounded.DownloadDone, Strings.DOWNLOADED, m, tint = MaterialTheme.colorScheme.primary)
         progress != null -> CircularProgressIndicator(progress = { progress }, modifier = m, strokeWidth = 2.dp)
@@ -209,12 +303,29 @@ private fun DownloadMark(downloaded: Boolean, progress: Float?, queued: Boolean)
     }
 }
 
+/** One of a few choices; the chosen one takes the accent colour. */
+@Composable
+fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            labelColor = colors.onSurface,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+        ),
+    )
+}
+
 /** Square card for albums, playlists and songs; round for artists. */
 @Composable
 fun ItemCard(item: YTItem, onClick: () -> Unit) {
     val round = item is ArtistItem
-    Column(Modifier.width(168.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(8.dp)) {
-        Artwork(item.thumbnail, Modifier.size(152.dp), if (round) CircleShape else RoundedCornerShape(12.dp), px = 320)
+    Column(Modifier.width(160.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(bottom = 8.dp)) {
+        Artwork(item.thumbnail, Modifier.size(160.dp), if (round) CircleShape else RoundedCornerShape(16.dp), px = 320)
         Spacer(Modifier.height(8.dp))
         Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         subtitleOf(item)?.let {
@@ -250,39 +361,59 @@ fun ItemRow(title: String, items: List<YTItem>) {
     val deps = LocalVegas.current
     Column {
         SectionTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             items(items, key = { it.id }) { item -> ItemCard(item) { deps.open(item, items) } }
         }
     }
 }
 
-/** Large artwork, title, subtitle and Play / Shuffle, as on the phone's album and playlist pages. */
+/** Large artwork, title, details and Play / Shuffle, as on the phone's album and playlist pages. */
 @Composable
 fun PageHeader(
-    thumbnail: String?,
-    title: String,
-    subtitle: String?,
+    source: PlaySource,
     tracks: List<Track>,
-    round: Boolean = false,
-    origin: QueueOrigin? = null,
+    /** Small text over the title: what this page is. */
+    kind: String,
+    subtitle: String?,
     actions: @Composable () -> Unit = {},
 ) {
     val deps = LocalVegas.current
-    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-        Artwork(thumbnail, Modifier.size(220.dp), if (round) CircleShape else RoundedCornerShape(16.dp), px = 544)
-        Spacer(Modifier.width(24.dp))
+    val art = if (LocalWideContent.current) 204.dp else 148.dp
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+        Artwork(source.thumbnailUrl, Modifier.size(art), if (source.kind == SourceKind.ARTIST) CircleShape else RoundedCornerShape(24.dp), px = 544)
+        Spacer(Modifier.width(28.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(kind, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                source.title,
+                style = if (source.title.length > 28) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            subtitle?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { deps.controller.playQueue(tracks, 0, origin = origin) }, enabled = tracks.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = { deps.play(tracks, 0, source) },
+                    enabled = tracks.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 22.dp),
+                    modifier = Modifier.height(48.dp),
+                ) {
                     Icon(Icons.Rounded.PlayArrow, null)
                     Spacer(Modifier.width(8.dp))
                     Text(Strings.PLAY)
                 }
-                FilledTonalButton(onClick = { deps.controller.playQueue(tracks, tracks.indices.random(), shuffle = true, origin = origin) }, enabled = tracks.isNotEmpty()) {
-                    Icon(Icons.Rounded.Shuffle, null)
+                Button(
+                    onClick = { deps.play(tracks, tracks.indices.random(), source, shuffle = true) },
+                    enabled = tracks.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.highlight, MaterialTheme.colorScheme.onSurface),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Icon(Icons.Rounded.Shuffle, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(Strings.SHUFFLE)
                 }

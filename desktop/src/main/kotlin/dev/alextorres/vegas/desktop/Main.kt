@@ -9,12 +9,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -23,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -49,6 +45,8 @@ import dev.alextorres.vegas.desktop.control.YouTubeCatalog
 import dev.alextorres.vegas.desktop.control.startControlServer
 import dev.alextorres.vegas.desktop.db.Library
 import dev.alextorres.vegas.desktop.db.openDatabase
+import dev.alextorres.vegas.desktop.lyrics.LyricsRepository
+import dev.alextorres.vegas.desktop.lyrics.rememberLyrics
 import dev.alextorres.vegas.desktop.offline.DownloadManager
 import dev.alextorres.vegas.desktop.offline.OfflineFolder
 import dev.alextorres.vegas.desktop.offline.OfflineLibrary
@@ -58,6 +56,7 @@ import dev.alextorres.vegas.desktop.playback.PlayerController
 import dev.alextorres.vegas.desktop.playback.QueueStore
 import dev.alextorres.vegas.desktop.playback.StreamResolver
 import dev.alextorres.vegas.desktop.playback.toTrack
+import dev.alextorres.vegas.desktop.recents.Recents
 import dev.alextorres.vegas.desktop.settings.AudioQualitySetting
 import dev.alextorres.vegas.desktop.settings.DesktopSettings
 import dev.alextorres.vegas.desktop.settings.WindowBounds
@@ -66,20 +65,32 @@ import dev.alextorres.vegas.desktop.system.LaunchOptions
 import dev.alextorres.vegas.desktop.system.MediaKey
 import dev.alextorres.vegas.desktop.system.MediaKeys
 import dev.alextorres.vegas.desktop.system.SingleInstance
+import dev.alextorres.vegas.desktop.system.TitleBar
 import dev.alextorres.vegas.desktop.ui.AppShell
 import dev.alextorres.vegas.desktop.playback.Track
+import dev.alextorres.vegas.desktop.ui.MiniPlayerWindow
 import dev.alextorres.vegas.desktop.ui.Navigator
+import dev.alextorres.vegas.desktop.ui.PlayerPanel
+import dev.alextorres.vegas.desktop.ui.SearchState
+import dev.alextorres.vegas.desktop.ui.Shortcut
+import dev.alextorres.vegas.desktop.ui.ShortcutKeys
 import dev.alextorres.vegas.desktop.ui.dialogs.AddToPlaylistDialog
 import dev.alextorres.vegas.desktop.ui.screens.LocalVegas
 import dev.alextorres.vegas.desktop.ui.screens.ScreenContent
 import dev.alextorres.vegas.desktop.ui.screens.VegasDeps
+import dev.alextorres.vegas.desktop.ui.player.BarActions
+import dev.alextorres.vegas.desktop.ui.player.MiniPlayer
 import dev.alextorres.vegas.desktop.ui.player.PlayerActions
+import dev.alextorres.vegas.desktop.ui.player.PlayerTab
+import dev.alextorres.vegas.desktop.ui.theme.BackdropColors
 import dev.alextorres.vegas.desktop.ui.theme.VegasTheme
-import dev.alextorres.vegas.desktop.ui.theme.rememberArtworkSeed
+import dev.alextorres.vegas.desktop.ui.theme.rememberArtworkColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.nio.file.Files
@@ -154,6 +165,8 @@ fun main(args: Array<String>) {
         downloads.start()
     }
     scope.launch { controller.state.collect { downloads.setStreaming(it.isPlaying && !it.local) } }
+    val lyricsRepository = LyricsRepository.live(dataDir.resolve("lyrics"))
+    val recents = Recents(dataDir.resolve("recents.json"))
     val sync = runCatching { SyncService(dataDir, database, library, settings) }.getOrNull()
     // The window may still be hidden (silent start); asking for it bumps this.
     val showRequests = MutableStateFlow(0)
@@ -198,18 +211,26 @@ fun main(args: Array<String>) {
         var windowVisible by remember { mutableStateOf(!options.silent) }
         val showCount by showRequests.collectAsState()
         LaunchedEffect(showCount) { if (showCount > 0) windowVisible = true }
-        val quit: () -> Unit = {
-            settings.update {
-                it.copy(
-                    windowBounds = WindowBounds(
-                        windowState.position.x.value.toInt(),
-                        windowState.position.y.value.toInt(),
-                        windowState.size.width.value.toInt(),
-                        windowState.size.height.value.toInt(),
-                        windowState.placement == WindowPlacement.Maximized,
-                    ),
-                )
+        fun bounds() = WindowBounds(
+            windowState.position.x.value.toInt(),
+            windowState.position.y.value.toInt(),
+            windowState.size.width.value.toInt(),
+            windowState.size.height.value.toInt(),
+            windowState.placement == WindowPlacement.Maximized,
+        )
+        // The window as it was before full screen: what to go back to, and what to remember on exit.
+        var beforeFullScreen by remember { mutableStateOf<WindowBounds?>(null) }
+        val fullScreen = windowState.placement == WindowPlacement.Fullscreen
+        val toggleFullScreen: () -> Unit = {
+            if (windowState.placement == WindowPlacement.Fullscreen) {
+                windowState.placement = if (beforeFullScreen?.maximized == true) WindowPlacement.Maximized else WindowPlacement.Floating
+            } else {
+                beforeFullScreen = bounds()
+                windowState.placement = WindowPlacement.Fullscreen
             }
+        }
+        val quit: () -> Unit = {
+            settings.update { it.copy(windowBounds = beforeFullScreen?.takeIf { fullScreen } ?: bounds()) }
             controller.persist()
             controlServer?.stop(200, 1_000)
             sync?.close()
@@ -229,12 +250,89 @@ fun main(args: Array<String>) {
                 },
             )
         }
+        val prefs by settings.flow.collectAsState()
+        val player by controller.state.collectAsState()
+        val navigator = remember { Navigator() }
+        val panel = remember { PlayerPanel() }
+        val search = remember { SearchState() }
+        var mini by remember { mutableStateOf(false) }
+        var addTarget by remember { mutableStateOf<List<Track>?>(null) }
+        val deps = remember {
+            VegasDeps(
+                controller = controller,
+                library = library,
+                navigator = navigator,
+                settings = settings,
+                addToPlaylist = { addTarget = it },
+                sync = sync,
+                offline = offline,
+                downloads = downloads,
+                importer = importer,
+                recents = recents,
+                search = search,
+            )
+        }
+        val actions = remember {
+            PlayerActions(
+                togglePlay = controller::togglePlay,
+                next = controller::next,
+                previous = controller::previous,
+                seekTo = controller::seekTo,
+                setShuffle = controller::setShuffle,
+                cycleRepeat = controller::cycleRepeat,
+                playAt = controller::playAt,
+                removeFromQueue = controller::removeFromQueue,
+                moveInQueue = controller::moveInQueue,
+            )
+        }
+        val setVolume: (Float) -> Unit = { v ->
+            engine.volume = v
+            settings.update { it.copy(volume = v) }
+        }
+        var volumeBeforeMute by remember { mutableStateOf(1f) }
+        val toggleMute: () -> Unit = {
+            val volume = settings.flow.value.volume
+            if (volume > 0f) {
+                volumeBeforeMute = volume
+                setVolume(0f)
+            } else {
+                setVolume(volumeBeforeMute)
+            }
+        }
+        val openMini: () -> Unit = {
+            mini = true
+            windowState.isMinimized = true
+        }
+        val bar = BarActions(setVolume, toggleMute, panel::toggle, openMini, toggleFullScreen)
+        val art = rememberArtworkColors(player.current?.thumbnailUrl, prefs.dynamicColor, coil3.SingletonImageLoader.get(PlatformContext.INSTANCE))
+        val backdrop = if (prefs.pureBlack) BackdropColors.Black else art.backdrop
+        val (lyrics, retryLyrics) = rememberLyrics(lyricsRepository, player, wanted = mini || (panel.open && panel.tab == PlayerTab.LYRICS))
+        val shortcuts = remember { ShortcutKeys() }
+
+        /** False when the shortcut has nothing to do right now, so the key goes on to the page. */
+        fun run(shortcut: Shortcut): Boolean {
+            when (shortcut) {
+                Shortcut.PLAY_PAUSE -> controller.togglePlay()
+                Shortcut.MUTE -> toggleMute()
+                Shortcut.FULL_SCREEN -> toggleFullScreen()
+                Shortcut.SEARCH -> {
+                    panel.open = false
+                    search.requestFocus()
+                }
+                Shortcut.BACK -> if (panel.open) panel.open = false else return navigator.back()
+                Shortcut.ESCAPE -> if (panel.open) panel.open = false else if (fullScreen) toggleFullScreen() else return false
+            }
+            return true
+        }
+
         Window(
             onCloseRequest = quit,
             visible = windowVisible,
             title = "Vegas",
             icon = painterResource("vegas.png"),
             state = windowState,
+            // With a dialog open the keys are the dialog's.
+            onPreviewKeyEvent = { e -> addTarget == null && shortcuts.handle(e, ::run) },
         ) {
             window.minimumSize = java.awt.Dimension(900, 600)
             LaunchedEffect(showCount) {
@@ -243,62 +341,59 @@ fun main(args: Array<String>) {
                     window.toFront()
                 }
             }
-            val prefs by settings.flow.collectAsState()
-            val player by controller.state.collectAsState()
-            val navigator = remember { Navigator() }
-            val destination by navigator.destination.collectAsState()
+            LaunchedEffect(backdrop.base) { TitleBar.paint(window.windowHandle, backdrop.base.toArgb()) }
             val screen by navigator.current.collectAsState()
-            var addTarget by remember { mutableStateOf<List<Track>?>(null) }
-            val deps = remember {
-                VegasDeps(controller, library, navigator, settings, addToPlaylist = { addTarget = it }, sync = sync, offline = offline, downloads = downloads, importer = importer)
-            }
-            var fullPlayer by remember { mutableStateOf(false) }
-            val seed = rememberArtworkSeed(player.current?.thumbnailUrl, prefs.dynamicColor, coil3.SingletonImageLoader.get(PlatformContext.INSTANCE))
-            val actions = remember {
-                PlayerActions(
-                    togglePlay = controller::togglePlay,
-                    next = controller::next,
-                    previous = controller::previous,
-                    seekTo = controller::seekTo,
-                    setShuffle = controller::setShuffle,
-                    cycleRepeat = controller::cycleRepeat,
-                    playAt = controller::playAt,
-                    removeFromQueue = controller::removeFromQueue,
-                    moveInQueue = controller::moveInQueue,
-                )
-            }
-            VegasTheme(seed = seed, pureBlack = prefs.pureBlack) {
-              CompositionLocalProvider(LocalVegas provides deps) {
-                AppShell(
-                    destination = destination,
-                    onDestination = { navigator.select(it); fullPlayer = false },
-                    player = player,
-                    actions = actions,
-                    volume = prefs.volume,
-                    onVolume = { v ->
-                        engine.volume = v
-                        settings.update { it.copy(volume = v) }
-                    },
-                    fullPlayerOpen = fullPlayer,
-                    onFullPlayer = { fullPlayer = it },
-                    onDismissMessage = controller::dismissMessage,
-                    modifier = Modifier
-                        .onPreviewKeyEvent { e ->
-                            (e.type == KeyEventType.KeyDown && e.isAltPressed && e.key == Key.DirectionLeft) &&
-                                (if (fullPlayer) { fullPlayer = false; true } else navigator.back())
-                        }.onPointerEvent(PointerEventType.Press) { e ->
-                            if (e.button == PointerButton.Back) { if (fullPlayer) fullPlayer = false else navigator.back() }
+            VegasTheme(seed = art.seed, pureBlack = prefs.pureBlack) {
+                CompositionLocalProvider(LocalVegas provides deps) {
+                    AppShell(
+                        player = player,
+                        actions = actions,
+                        bar = bar,
+                        panel = panel,
+                        lyrics = lyrics,
+                        onRetryLyrics = retryLyrics,
+                        backdrop = backdrop,
+                        fullScreen = fullScreen,
+                        modifier = Modifier.onPointerEvent(PointerEventType.Press) { e ->
+                            if (e.button == PointerButton.Back) run(Shortcut.BACK)
                         },
-                ) {
-                    ScreenContent(screen)
-                }
-                addTarget?.let { tracks ->
-                    AddToPlaylistDialog(tracks, library) { message ->
-                        addTarget = null
-                        message?.let(controller::notify)
+                    ) {
+                        ScreenContent(screen)
+                    }
+                    addTarget?.let { tracks ->
+                        AddToPlaylistDialog(tracks, library) { message ->
+                            addTarget = null
+                            message?.let(controller::notify)
+                        }
                     }
                 }
-              }
+            }
+        }
+        if (mini) {
+            // Bringing the main window back by any means puts the mini player away.
+            LaunchedEffect(Unit) {
+                snapshotFlow { windowState.isMinimized }.dropWhile { !it }.first { !it }
+                mini = false
+            }
+            MiniPlayerWindow(
+                saved = prefs.miniPosition,
+                onMoved = { spot -> settings.update { it.copy(miniPosition = spot) } },
+                onKey = { e -> shortcuts.handle(e) { s -> (s == Shortcut.PLAY_PAUSE || s == Shortcut.MUTE) && run(s) } },
+                onClose = { mini = false },
+            ) {
+                VegasTheme(seed = art.seed, pureBlack = prefs.pureBlack) {
+                    MiniPlayer(
+                        state = player,
+                        actions = actions,
+                        lyrics = lyrics,
+                        backdrop = backdrop,
+                        onRestore = {
+                            mini = false
+                            windowState.isMinimized = false
+                        },
+                        onClose = { mini = false },
+                    )
+                }
             }
         }
     }

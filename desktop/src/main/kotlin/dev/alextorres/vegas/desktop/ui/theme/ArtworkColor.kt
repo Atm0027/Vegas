@@ -1,5 +1,6 @@
 /**
- * Vegas desktop: picks the theme seed from the current artwork, like extractThemeColor() on the phone.
+ * Vegas desktop: picks the theme seed and the background colours from the current artwork, like
+ * extractThemeColor() on the phone.
  * Licensed under GPL-3.0
  */
 
@@ -23,22 +24,25 @@ import com.materialkolor.score.Score
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** What an artwork gives the interface: the theme's seed and the window's background. */
+data class ArtworkColors(val seed: Color = DefaultThemeColor, val backdrop: BackdropColors = BackdropColors.Default)
+
 @Composable
-fun rememberArtworkSeed(url: String?, enabled: Boolean, loader: ImageLoader): Color {
-    var seed by remember { mutableStateOf(DefaultThemeColor) }
+fun rememberArtworkColors(url: String?, enabled: Boolean, loader: ImageLoader): ArtworkColors {
+    var colors by remember { mutableStateOf(ArtworkColors()) }
     LaunchedEffect(url, enabled) {
-        seed = if (!enabled || url == null) DefaultThemeColor else artworkSeed(url, loader) ?: DefaultThemeColor
+        colors = if (!enabled || url == null) ArtworkColors() else artworkColors(url, loader) ?: ArtworkColors()
     }
-    return seed
+    return colors
 }
 
-internal suspend fun artworkSeed(url: String, loader: ImageLoader): Color? =
+internal suspend fun artworkColors(url: String, loader: ImageLoader): ArtworkColors? =
     withContext(Dispatchers.Default) {
         val request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url).size(64).build()
         val bitmap = (loader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
         val pixels = IntArray(bitmap.width * bitmap.height)
         for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) pixels[y * bitmap.width + x] = bitmap.getColor(x, y)
-        seedFromPixels(pixels)
+        ArtworkColors(seedFromPixels(pixels), backdropFromPixels(pixels))
     }
 
 /** Most suitable theme colour in the pixels (Material's scoring), or Vegas red for colourless artwork. */

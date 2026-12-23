@@ -1,46 +1,31 @@
 /**
- * Vegas desktop: search with suggestions while typing and the phone's filters (no podcasts).
+ * Vegas desktop: search results with the phone's filters (no podcasts); the field is in the bar above.
  * Playing a song from the results plays just that song; the radio carries on after it.
  * Licensed under GPL-3.0
  */
 
 package dev.alextorres.vegas.desktop.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.SongItem
@@ -50,7 +35,6 @@ import com.metrolist.innertube.models.filterPodcasts
 import com.metrolist.innertube.models.filterVideoSongs
 import dev.alextorres.vegas.desktop.playback.toTrack
 import dev.alextorres.vegas.desktop.ui.Strings
-import kotlinx.coroutines.delay
 
 private enum class SearchFilterChip(val label: String, val filter: YouTube.SearchFilter?) {
     ALL(Strings.ALL, null),
@@ -60,74 +44,26 @@ private enum class SearchFilterChip(val label: String, val filter: YouTube.Searc
     PLAYLISTS(Strings.PLAYLISTS, YouTube.SearchFilter.FILTER_FEATURED_PLAYLIST),
 }
 
-/** The search text survives leaving and coming back to the Search tab. */
-private object SearchMemory {
-    var text = ""
-    var submitted = ""
-}
-
 @Composable
 fun SearchScreen() {
-    var text by remember { mutableStateOf(SearchMemory.text) }
-    var submitted by remember { mutableStateOf(SearchMemory.submitted) }
+    val search = LocalVegas.current.search
     var chip by rememberSaveable { mutableStateOf(SearchFilterChip.ALL) }
-    var suggestions by remember { mutableStateOf(emptyList<String>()) }
-    val focus = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) { if (submitted.isEmpty()) focus.requestFocus() }
-    LaunchedEffect(text) {
-        SearchMemory.text = text
-        if (text.isBlank() || text == submitted) {
-            suggestions = emptyList()
-            return@LaunchedEffect
+    LaunchedEffect(Unit) { if (search.submitted.isEmpty()) search.requestFocus() }
+
+    if (search.submitted.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(Strings.SEARCH_EMPTY, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        delay(300)
-        val found = YouTube.searchSuggestions(text).getOrNull()?.queries.orEmpty().take(8)
-        // The search may have been submitted while suggestions were loading.
-        if (text != submitted) suggestions = found
+        return
     }
-
-    fun submit(query: String) {
-        text = query
-        submitted = query.trim()
-        SearchMemory.submitted = submitted
-        suggestions = emptyList()
-    }
-
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = { Text(Strings.SEARCH_HINT) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = {
-                if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Rounded.Close, null) }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(28.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { if (text.isNotBlank()) submit(text) }),
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().focusRequester(focus),
-        )
-        if (suggestions.isNotEmpty()) {
-            Column(Modifier.widthIn(max = 720.dp).padding(vertical = 8.dp)) {
-                suggestions.forEach { s ->
-                    Text(
-                        s,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.fillMaxWidth().clickable { submit(s) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
+    Column(Modifier.fillMaxSize().padding(PagePadding)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            SearchFilterChip.entries.forEach { c ->
+                ChoiceChip(c.label, selected = chip == c) { chip = c }
             }
         }
-        if (submitted.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
-                SearchFilterChip.entries.forEach { c ->
-                    FilterChip(selected = chip == c, onClick = { chip = c }, label = { Text(c.label) })
-                }
-            }
-            Results(submitted, chip)
-        }
+        Results(search.submitted, chip)
     }
 }
 

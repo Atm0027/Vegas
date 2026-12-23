@@ -39,4 +39,14 @@ class NavigatorTest {
         nav.open(Screen.Album("MPREb_1"))
         assertEquals(Destination.SEARCH, nav.destination.value)
     }
+
+    @Test
+    fun knowsWhetherThereIsSomewhereToGoBack() {
+        val nav = Navigator()
+        assertFalse(nav.canGoBack.value)
+        nav.open(Screen.LocalPlaylist("1"))
+        assertTrue(nav.canGoBack.value)
+        nav.back()
+        assertFalse(nav.canGoBack.value)
+    }
 }

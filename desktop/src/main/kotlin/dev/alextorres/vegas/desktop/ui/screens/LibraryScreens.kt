@@ -14,36 +14,44 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,22 +68,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.alextorres.vegas.desktop.db.EntryWithSong
 import dev.alextorres.vegas.desktop.db.PlaylistSummary
-import dev.alextorres.vegas.desktop.playback.QueueOrigin
+import dev.alextorres.vegas.desktop.recents.PlaySource
+import dev.alextorres.vegas.desktop.recents.SourceKind
 import dev.alextorres.vegas.desktop.ui.Artwork
 import dev.alextorres.vegas.desktop.ui.Screen
 import dev.alextorres.vegas.desktop.ui.Strings
 import dev.alextorres.vegas.desktop.ui.dialogs.TextInputDialog
+import dev.alextorres.vegas.desktop.ui.formatLength
+import dev.alextorres.vegas.desktop.ui.matches
+import dev.alextorres.vegas.desktop.ui.typingField
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
@@ -85,12 +100,12 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun LibraryScreen() {
     val deps = LocalVegas.current
     val scope = rememberCoroutineScope()
-    val playlists by deps.library.playlists().collectAsState(null)
+    val playlists by remember { deps.library.playlists() }.collectAsState(null)
     var grid by rememberSaveable { mutableStateOf(true) }
     var creating by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxSize().padding(PagePadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(Strings.PLAYLISTS, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = { deps.navigator.open(Screen.Import) }) { Text(Strings.IMPORT_PLAYLISTS) }
@@ -142,7 +157,7 @@ private fun ReorderablePlaylists(
         val state = rememberLazyGridState()
         val reorder = rememberReorderableLazyGridState(state) { from, to -> move(from.index, to.index) }
         LaunchedEffect(reorder.isAnyItemDragging) { if (!reorder.isAnyItemDragging && dragged) { dragged = false; onReordered(local) } }
-        LazyVerticalGrid(GridCells.Adaptive(176.dp), state = state, contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(176.dp), state = state, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
             items(local, key = { it.id }) { p ->
                 ReorderableItem(reorder, key = p.id) {
                     Column(
@@ -187,9 +202,9 @@ private fun ReorderablePlaylists(
 fun LocalPlaylistScreen(id: String) {
     val deps = LocalVegas.current
     val scope = rememberCoroutineScope()
-    val playlist by deps.library.playlists().collectAsState(null)
+    val playlist by remember { deps.library.playlists() }.collectAsState(null)
     val summary = playlist?.firstOrNull { it.id == id }
-    val entries by deps.library.entries(id).collectAsState(null)
+    val entries by remember(id) { deps.library.entries(id) }.collectAsState(null)
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var unmarking by remember { mutableStateOf(false) }
@@ -206,7 +221,10 @@ fun LocalPlaylistScreen(id: String) {
     }
     val rows = entries ?: return
     val name = summary?.name ?: return
-    val tracks = rows.map { it.song.toTrack() }
+    val tracks = remember(rows) { rows.map { it.song.toTrack() } }
+    val source = PlaySource(SourceKind.PLAYLIST, id, name, Strings.songCount(rows.size), summary.thumbnailUrl ?: rows.firstOrNull()?.song?.thumbnailUrl)
+    /** Null while the filter is closed. */
+    var filter by remember { mutableStateOf<String?>(null) }
 
     var local by remember(rows) { mutableStateOf(rows) }
     var dragFrom by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -236,7 +254,7 @@ fun LocalPlaylistScreen(id: String) {
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+        contentPadding = PagePadding,
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(focus)
@@ -253,36 +271,60 @@ fun LocalPlaylistScreen(id: String) {
             },
     ) {
         item {
-            PageHeader(rows.firstOrNull()?.song?.thumbnailUrl, name, Strings.songCount(rows.size), tracks, origin = QueueOrigin(id, name)) {
-                val marked = id in offline
-                val songIds = rows.mapTo(HashSet()) { it.song.id }
-                val done = songIds.count { it in downloadedIds }
-                OutlinedButton(onClick = { if (marked) unmarking = true else scope.launch { deps.offline.markPlaylist(id) } }) {
-                    Icon(if (marked && done == songIds.size) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
-                            !marked -> Strings.DOWNLOAD
-                            done < songIds.size -> Strings.downloading(done, songIds.size)
-                            else -> Strings.DOWNLOADED
-                        },
+            val marked = id in offline
+            val songIds = remember(rows) { rows.mapTo(HashSet()) { it.song.id } }
+            val done = songIds.count { it in downloadedIds }
+            val length = tracks.takeIf { t -> t.isNotEmpty() && t.all { it.durationMs != null } }?.sumOf { it.durationMs!! }
+            val download = when {
+                !marked -> null
+                done < songIds.size -> Strings.downloading(done, songIds.size)
+                else -> Strings.DOWNLOADED
+            }
+            PageHeader(
+                source = source,
+                tracks = tracks,
+                kind = if (summary.pinned) Strings.PINNED_PLAYLIST else Strings.PLAYLIST,
+                subtitle = listOfNotNull(Strings.songCount(rows.size), length?.let(::formatLength), download).joinToString(" · "),
+            ) {
+                IconButton(onClick = { filter = if (filter == null) "" else null }, enabled = rows.isNotEmpty()) {
+                    Icon(Icons.Rounded.Search, Strings.FILTER_PLAYLIST)
+                }
+                PlaylistMenu(
+                    marked = marked,
+                    pinned = summary.pinned,
+                    onDownload = { if (marked) unmarking = true else scope.launch { deps.offline.markPlaylist(id) } },
+                    onPin = { scope.launch { deps.library.setPinned(id, !summary.pinned) } },
+                    onRename = { renaming = true },
+                    onDelete = { deleting = true },
+                )
+            }
+            filter?.let { FilterField(it, onChange = { q -> filter = q }, onClose = { filter = null; focus.requestFocus() }) }
+            if (rows.isEmpty()) Text(Strings.EMPTY_PLAYLIST, Modifier.padding(vertical = 16.dp)) else SongTableHeader(handle = true)
+        }
+        val query = filter?.trim().orEmpty()
+        if (query.isEmpty()) {
+            itemsIndexed(local, key = { _, e -> e.entryId }) { index, entry ->
+                ReorderableItem(reorder, key = entry.entryId) {
+                    PlaylistEntryRow(
+                        entry = entry,
+                        number = index + 1,
+                        onPlay = { deps.play(local.map { it.song.toTrack() }, index, source) },
+                        onRemove = { scope.launch { deps.library.removeEntries(listOf(entry.entryId)) } },
+                        handle = Modifier.draggableHandle(),
                     )
                 }
-                OutlinedButton(onClick = { scope.launch { deps.library.setPinned(id, !summary.pinned) } }) {
-                    Text(if (summary.pinned) Strings.UNPIN else Strings.PIN)
-                }
-                TextButton(onClick = { renaming = true }) { Text(Strings.RENAME) }
-                TextButton(onClick = { deleting = true }) { Text(Strings.DELETE, color = MaterialTheme.colorScheme.error) }
             }
-            if (rows.isEmpty()) Text(Strings.EMPTY_PLAYLIST, Modifier.padding(vertical = 16.dp))
-        }
-        itemsIndexed(local, key = { _, e -> e.entryId }) { index, entry ->
-            ReorderableItem(reorder, key = entry.entryId) {
+        } else {
+            // Filtered songs keep their number and play the whole playlist from there; they cannot be dragged.
+            val found = rows.withIndex().filter { (i, _) -> tracks[i].matches(query) }
+            if (found.isEmpty()) item { Text(Strings.NO_RESULTS, Modifier.padding(16.dp)) }
+            items(found, key = { it.value.entryId }) { (index, entry) ->
                 PlaylistEntryRow(
                     entry = entry,
-                    onPlay = { deps.controller.playQueue(local.map { it.song.toTrack() }, index, origin = QueueOrigin(id, name)) },
+                    number = index + 1,
+                    onPlay = { deps.play(tracks, index, source) },
                     onRemove = { scope.launch { deps.library.removeEntries(listOf(entry.entryId)) } },
-                    handle = Modifier.draggableHandle(),
+                    handle = null,
                 )
             }
         }
@@ -338,16 +380,73 @@ fun LocalPlaylistScreen(id: String) {
 }
 
 @Composable
-private fun PlaylistEntryRow(entry: EntryWithSong, onPlay: () -> Unit, onRemove: () -> Unit, handle: Modifier) {
+private fun PlaylistMenu(
+    marked: Boolean,
+    pinned: Boolean,
+    onDownload: () -> Unit,
+    onPin: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Item(label: String, icon: ImageVector, color: Color = MaterialTheme.colorScheme.onSurface, action: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(label, color = color) },
+            leadingIcon = { Icon(icon, null, tint = color) },
+            onClick = {
+                open = false
+                action()
+            },
+        )
+    }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreHoriz, Strings.MORE_OPTIONS) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Item(if (marked) Strings.REMOVE_DOWNLOAD else Strings.DOWNLOAD, if (marked) Icons.Rounded.DownloadDone else Icons.Rounded.Download, action = onDownload)
+            Item(if (pinned) Strings.UNPIN else Strings.PIN, Icons.Rounded.PushPin, action = onPin)
+            Item(Strings.RENAME, Icons.Rounded.Edit, action = onRename)
+            Item(Strings.DELETE, Icons.Rounded.Delete, MaterialTheme.colorScheme.error, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun FilterField(query: String, onChange: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    OutlinedTextField(
+        value = query,
+        onValueChange = onChange,
+        placeholder = { Text(Strings.FILTER_PLAYLIST) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, Strings.CLEAR) } },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .typingField()
+            .onPreviewKeyEvent { e -> (e.key == Key.Escape && e.type == KeyEventType.KeyDown).also { if (it) onClose() } },
+    )
+}
+
+@Composable
+private fun PlaylistEntryRow(entry: EntryWithSong, number: Int, onPlay: () -> Unit, onRemove: () -> Unit, handle: Modifier?) {
     SongRow(
         track = entry.song.toTrack(),
+        number = number,
         onPlay = onPlay,
         extraMenu = { close ->
             DropdownMenuItem(text = { Text(Strings.REMOVE_FROM_PLAYLIST) }, onClick = { onRemove(); close() })
         },
         trailing = {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Rounded.DragHandle, null, handle.padding(8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.width(HANDLE_WIDTH), contentAlignment = Alignment.CenterEnd) {
+                handle?.let { Icon(Icons.Rounded.DragHandle, null, it.padding(8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) }
+            }
         },
     )
 }
