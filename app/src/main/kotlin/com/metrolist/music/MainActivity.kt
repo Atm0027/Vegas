@@ -184,7 +184,7 @@ import com.metrolist.music.playback.MusicService
 import com.metrolist.music.playback.MusicService.MusicBinder
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.playback.queues.YouTubeQueue
-import com.metrolist.music.recognition.requestsRecognitionStart
+import com.metrolist.music.recognition.openRecognitionFromIntent
 import com.metrolist.music.ui.component.AccountSettingsDialog
 import com.metrolist.music.ui.component.AppNavigationBar
 import com.metrolist.music.ui.component.AppNavigationRail
@@ -251,8 +251,6 @@ class MainActivity : FragmentActivity() {
         private const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
         const val ACTION_RECOGNITION = "com.metrolist.music.action.RECOGNITION"
         const val ACTION_OPEN_WIDGET_TARGET = "com.metrolist.music.action.OPEN_WIDGET_TARGET"
-        const val EXTRA_AUTO_START_RECOGNITION = "auto_start_recognition"
-        const val EXTRA_RECOGNITION_REQUEST_ID = "recognition_request_id"
         const val EXTRA_WIDGET_TARGET_TYPE = "widget_target_type"
         const val EXTRA_WIDGET_TARGET_ID = "widget_target_id"
     }
@@ -269,7 +267,6 @@ class MainActivity : FragmentActivity() {
 
     private lateinit var navController: NavHostController
     private var pendingIntent: Intent? = null
-    private var restoredFromSavedState = false
     private var latestVersionName by mutableStateOf(BuildConfig.BASE_VERSION_NAME)
 
     // Keep PlayerConnection as regular property - NOT mutableStateOf to prevent UI recomposition
@@ -393,7 +390,6 @@ class MainActivity : FragmentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        restoredFromSavedState = savedInstanceState != null
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -992,16 +988,12 @@ class MainActivity : FragmentActivity() {
                 LaunchedEffect(Unit) {
                     if (pendingIntent != null) {
                         handleWidgetTargetIntent(pendingIntent!!, navController)
-                        handleRecognitionIntent(pendingIntent!!, navController)
+                        openRecognitionFromIntent(pendingIntent!!, navController)
                         handleDeepLinkIntent(pendingIntent!!, navController)
                         pendingIntent = null
                     } else {
                         handleWidgetTargetIntent(intent, navController)
-                        handleRecognitionIntent(
-                            intent,
-                            navController,
-                            activityRestored = restoredFromSavedState,
-                        )
+                        openRecognitionFromIntent(intent, navController)
                         handleDeepLinkIntent(intent, navController)
                     }
                 }
@@ -1010,7 +1002,7 @@ class MainActivity : FragmentActivity() {
                     val listener =
                         Consumer<Intent> { intent ->
                             handleWidgetTargetIntent(intent, navController)
-                            handleRecognitionIntent(intent, navController)
+                            openRecognitionFromIntent(intent, navController)
                             handleDeepLinkIntent(intent, navController)
                         }
 
@@ -1448,27 +1440,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
             }
-        }
-    }
-
-    /**
-     * Handles the ACTION_RECOGNITION intent sent from the Music Recognizer Widget.
-     * Always navigates to the recognition screen to show the result.
-     */
-    private fun handleRecognitionIntent(
-        intent: Intent,
-        navController: NavHostController,
-        activityRestored: Boolean = false,
-    ) {
-        if (intent.action != ACTION_RECOGNITION) return
-        val autoStart = intent.requestsRecognitionStart(activityRestored)
-        val requestId = intent.getLongExtra(EXTRA_RECOGNITION_REQUEST_ID, 0L)
-        intent.action = null
-        intent.removeExtra(EXTRA_AUTO_START_RECOGNITION)
-        navController.navigate(
-            if (autoStart) "recognition?autoStart=true&requestId=$requestId" else "recognition",
-        ) {
-            launchSingleTop = true
         }
     }
 
