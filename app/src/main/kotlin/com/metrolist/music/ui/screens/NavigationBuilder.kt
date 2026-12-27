@@ -26,7 +26,6 @@ import androidx.navigation.navArgument
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.PureBlackKey
 import com.metrolist.music.recognition.RECOGNITION_ROUTE
-import com.metrolist.music.recognition.recognitionArguments
 import com.metrolist.music.ui.screens.artist.ArtistAlbumsScreen
 import com.metrolist.music.ui.screens.artist.ArtistItemsScreen
 import com.metrolist.music.ui.screens.artist.ArtistScreen
@@ -388,15 +387,8 @@ fun NavGraphBuilder.navigationBuilder(
         })
     }
 
-    composable(
-        route = RECOGNITION_ROUTE,
-        arguments = recognitionArguments(),
-    ) {
-        RecognitionScreen(
-            navController,
-            autoStart = it.arguments?.getBoolean("autoStart") ?: false,
-            requestId = it.arguments?.getLong("requestId") ?: 0L,
-        )
+    composable(RECOGNITION_ROUTE) {
+        RecognitionScreen(navController)
     }
 
     composable("recognition_history") {

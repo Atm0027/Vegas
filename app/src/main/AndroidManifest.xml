@@ -407,7 +407,7 @@
         <!-- Music Recognizer Widget -->
         <receiver
             android:name=".widget.MusicRecognizerWidgetReceiver"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_recognizer_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

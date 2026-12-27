@@ -35,11 +35,11 @@ class RecognitionLaunchActivity : Activity() {
     }
 
     private fun openRecognitionPermissionFlow() {
+        // La pantalla pide el permiso del micrófono y arranca con esta petición.
+        RecognitionStartRequest.request()
         val intent =
             Intent(this, MainActivity::class.java).apply {
                 action = MainActivity.ACTION_RECOGNITION
-                putExtra(MainActivity.EXTRA_AUTO_START_RECOGNITION, true)
-                putExtra(MainActivity.EXTRA_RECOGNITION_REQUEST_ID, System.currentTimeMillis())
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
         startActivity(intent)
