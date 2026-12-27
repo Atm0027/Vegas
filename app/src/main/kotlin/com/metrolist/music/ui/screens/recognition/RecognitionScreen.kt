@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,11 +93,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
+/**
+ * Llama a [onStart] una sola vez por petición. La ruta conserva sus argumentos al restaurar la
+ * pantalla (proceso muerto, rotación, volver atrás), así que se guarda qué petición ya se atendió.
+ */
+@Composable
+internal fun AutoStartRecognitionEffect(
+    autoStart: Boolean,
+    requestId: Long,
+    onStart: () -> Unit,
+) {
+    var consumedRequestId by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(autoStart, requestId) {
+        if (autoStart && consumedRequestId != requestId) {
+            consumedRequestId = requestId
+            onStart()
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecognitionScreen(
     navController: NavController,
     autoStart: Boolean = false,
+    requestId: Long = 0L,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -156,9 +177,8 @@ fun RecognitionScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (autoStart &&
-            com.metrolist.music.recognition.MusicRecognitionService.recognitionStatus.value
+    AutoStartRecognitionEffect(autoStart, requestId) {
+        if (com.metrolist.music.recognition.MusicRecognitionService.recognitionStatus.value
                 is RecognitionStatus.Ready
         ) {
             startRecognition()
