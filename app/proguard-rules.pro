@@ -190,3 +190,7 @@
 -dontwarn java.awt.**
 -dontwarn javax.imageio.**
 -dontwarn javax.swing.**
+
+# La tabla IDNA de OkHttp, integrada por R8 en toCanonicalHost, puede cerrar la app en el JIT de ART
+# al interpretar una dirección web en algunos móviles. Así la consulta conserva métodos propios.
+-keep,allowshrinking,allowobfuscation class okhttp3.internal.idn.** { *; }
